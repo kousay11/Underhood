@@ -14,7 +14,8 @@ GET  /light?name=...&colour=...           urgency rule for a warning light (for 
 POST /embed   {"texts": ["..."]}          query embeddings (dense)
 GET  /health
 Environment: QDRANT_URL (or QDRANT_PATH for an embedded local folder), GA_COLLECTION, GA_EMBED_MODEL,
-             GA_RERANKER (bge-m3 | mini | none).
+             GA_RERANKER (bge-m3 | mini | none), GA_DEVICE (cuda | cpu — default: cuda when the
+             GPU has >= GA_MIN_FREE_MB (3000) of free VRAM, else CPU fallback), GA_MIN_FREE_MB.
 """
 import os
 
@@ -33,9 +34,10 @@ def state():
         from qdrant_client import QdrantClient
         path = os.environ.get("QDRANT_PATH")
         client = QdrantClient(path=path) if path else QdrantClient(url=QDRANT_URL)
-        emb = Embedder(os.environ.get("GA_EMBED_MODEL", DEFAULT_MODEL))
+        device = os.environ.get("GA_DEVICE")  # None -> auto: cuda if enough free VRAM, else cpu
+        emb = Embedder(os.environ.get("GA_EMBED_MODEL", DEFAULT_MODEL), device=device)
         profile = os.environ.get("GA_RERANKER", "bge-m3")
-        reranker = None if profile == "none" else Reranker(profile)
+        reranker = None if profile == "none" else Reranker(profile, device=device)
         _state["retriever"] = Retriever(client, emb, reranker)
         _state["reranker"] = profile
     return _state

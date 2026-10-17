@@ -73,6 +73,10 @@ survives the index/query fold change.
   is unaffected and there is no cross-form damage; widening the exception list needs a PRD
   change.
 - `qdrant-client 1.19.1` vs server `1.17.0` version warning: pre-existing, harmless.
-- The `:8010` embed service was down at campaign time (GPU OOM era). Restart after VRAM is
-  free: `PYTHONPATH=retrieval .venv/bin/python -m uvicorn embed_api:app --port 8010` — it
-  picks up the new tokenizer. `/search` contract unchanged.
+- The `:8010` embed service now runs with **CPU fallback** (2026-10-17): `pick_device()`
+  chooses CUDA only when the GPU has ≥ `GA_MIN_FREE_MB` (3000) free MiB, else CPU; force with
+  `GA_DEVICE=cpu|cuda`. Verified live with the GPU occupied by the local LLM server:
+  `/health` → `device: cpu`, full `/search` pipeline (derja query + rewrites, filter,
+  hybrid, rerank) works, ~15 s/query on CPU. Restart: `cd retrieval && HF_HUB_OFFLINE=1
+  ../.venv/bin/python -m uvicorn embed_api:app --host 0.0.0.0 --port 8010`. `/search` contract
+  unchanged.

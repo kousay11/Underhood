@@ -28,6 +28,28 @@ MODELS = {
                      max_len=512),
 }
 DEFAULT_MODEL = os.environ.get("GA_EMBED_MODEL", "bge-m3")
+# Free VRAM required (per model) before CUDA is chosen: weights + activations with headroom.
+MIN_FREE_MB = int(os.environ.get("GA_MIN_FREE_MB", 3000))
+
+
+def pick_device(requested=None):
+    """'cuda' if the GPU is present AND has enough free VRAM for a model, else 'cpu'.
+
+    The GPU can be 'available' yet VRAM-occupied (e.g. the local LLM server holding 30/32 GB),
+    so checking free memory is what lets the service fall back to CPU instead of OOMing at
+    model load. An explicit `requested` device always wins.
+    """
+    if requested:
+        return requested
+    try:
+        import torch
+        if torch.cuda.is_available():
+            free_mb, _total_mb = torch.cuda.mem_get_info()
+            if free_mb / 1_000_000 >= MIN_FREE_MB:
+                return "cuda"
+    except Exception:
+        pass
+    return "cpu"
 
 KEYWORD_FIELDS = ["make_keys", "model_keys", "doc_type", "language", "source_type", "source_kind",
                   "vehicles[].make_key", "vehicles[].model_keys"]
@@ -116,7 +138,7 @@ class Embedder:
         from sentence_transformers import SentenceTransformer
         transformers.logging.set_verbosity_error()  # token-count calls on long pages are expected
         self.cfg = MODELS[profile]
-        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        device = pick_device(device)
         self.model = SentenceTransformer(str(self.cfg["name"]), device=device)
         self.model.max_seq_length = self.cfg["max_len"]
         if fp16 and device == "cuda":

@@ -28,7 +28,7 @@ import time
 import unicodedata
 from functools import lru_cache
 
-from rag_common import DATA, build_filter, load_catalog, resolve_vehicle
+from rag_common import DATA, build_filter, load_catalog, pick_device, resolve_vehicle
 
 # ------------------------------------------------------------------ sparse BM25
 BM25_K1, BM25_B = 1.2, 0.75
@@ -175,11 +175,10 @@ RERANKERS = {"bge-m3": "BAAI/bge-reranker-v2-m3",
 
 class Reranker:
     def __init__(self, profile=None, device=None):
-        import torch
         from sentence_transformers import CrossEncoder
         profile = profile or os.environ.get("GA_RERANKER", "bge-m3")
         self.name = RERANKERS[profile]
-        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        device = pick_device(device)
         self.model = CrossEncoder(self.name, max_length=512, device=device)
         if device == "cuda":
             self.model.model.half()
