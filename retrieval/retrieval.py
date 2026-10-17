@@ -14,8 +14,9 @@ The Diagnostic Agent's retrieval is split into small modules that can be switche
   4. reranking       multilingual cross-encoder (bge-reranker-v2-m3) on the fused candidates
 
 Sparse vectors are computed here (no extra model): tokens are lower-cased, accent-folded,
-lightly de-pluralised and hashed to 31-bit ids; documents get BM25 term-frequency weights and
-Qdrant applies the IDF part itself (sparse vector modifier = IDF).
+lightly de-pluralised and hashed to 32-bit ids (the full range of Qdrant's sparse indices);
+documents get BM25 term-frequency weights and Qdrant applies the IDF part itself (sparse
+vector modifier = IDF).
 """
 import gzip
 import hashlib
@@ -41,6 +42,10 @@ have has was were do does must any all into out up than then there these those w
 """.split())
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 
+# Technical terms whose base form ends in 's' (invariable plurals): de-pluralisation must not
+# strip their trailing 's'. Applied identically at index and query time (both call tokens()).
+NO_DEPLURAL = {"chassis", "tapis"}
+
 
 def fold(s):
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
@@ -51,7 +56,7 @@ def tokens(text):
     for t in TOKEN_RE.findall(fold(text)):
         if t in STOP or (len(t) < 2 and not t.isdigit()):
             continue
-        if len(t) > 4 and t.isalpha():
+        if len(t) > 4 and t.isalpha() and t not in NO_DEPLURAL:
             if t.endswith("aux"):
                 t = t[:-1]          # niveaux -> niveau
             elif t.endswith("s") and not t.endswith("ss"):
@@ -62,7 +67,7 @@ def tokens(text):
 
 @lru_cache(maxsize=200_000)
 def tid(tok):
-    return int(hashlib.md5(tok.encode()).hexdigest()[:8], 16) & 0x7FFFFFFF
+    return int(hashlib.md5(tok.encode()).hexdigest()[:8], 16)
 
 
 def bm25_doc(text):
@@ -224,8 +229,8 @@ class Retriever:
     def search(self, collection, query, queries=None, make=None, model=None, year=None, doc_types=None,
                limit=5, mode="hybrid", expand=True, rerank=True, use_filter=True, relax=True, candidates=30):
         t0 = time.time()
-        info = {"modules": {"expansion": expand, "mode": mode, "rerank": bool(rerank and self.reranker),
-                            "vehicle_filter": use_filter}}
+        info: dict = {"modules": {"expansion": expand, "mode": mode, "rerank": bool(rerank and self.reranker),
+                                 "vehicle_filter": use_filter}}
         # 1. pre-retrieval
         variants = [query] + [q for q in (queries or []) if q and q != query]
         added = expand_query(" ".join(variants)) if expand else []

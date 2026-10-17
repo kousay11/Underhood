@@ -37,6 +37,9 @@ from rag_common import (DEFAULT_MODEL, INTEGER_FIELDS, KEYWORD_FIELDS, MODELS, Q
 from retrieval import bm25_doc
 
 NS = uuid.UUID("6f1c2a3e-8a7b-4c1d-9e2f-3a4b5c6d7e8f")
+# Safety margin (in tokens) when budgeting the embedded string: header and chunk are counted
+# separately, so tokenisation at their boundary can drift by a few tokens (E5b).
+MARGIN = 32
 PAYLOAD_KEYS = ["unit_id", "section_path", "doc_type", "language", "source_type", "source_kind", "make_keys",
                 "model_keys", "year_min", "year_max", "vehicles", "citation", "occurrences", "ocr", "color",
                 "light_code", "image_url"]
@@ -59,15 +62,44 @@ def make_splitter(tokenizer, size, overlap):
         tokenizer, chunk_size=size, chunk_overlap=overlap, separators=["\n\n", "\n", ". ", " ", ""])
 
 
-def chunks_of(u, strategy, splitter, emb, max_tokens):
+def chunk_budget(window, margin, header_tokens):
+    """Max tokens for a chunk body so that header + '\\n' + chunk fits the embedder's window.
+
+    The header's token count is reserved up front (E5b): no page is silently truncated past
+    the window.
+    """
+    return max(window - margin - header_tokens, 0)
+
+
+def chunks_of(h, u, strategy, emb, base_size, base_overlap, window, margin=MARGIN):
     text = u["text"].strip()
     if not text:
         return []
-    if strategy == "structure":
-        if emb.count_tokens(text) <= max_tokens:
-            return [text]
-        return [c for c in splitter.split_text(text) if c.strip()]
+    budget = chunk_budget(window, margin, emb.count_tokens(h + "\n"))
+    if strategy == "structure" and emb.count_tokens(text) <= budget:
+        return [text]
+    size = max(1, min(base_size, budget))
+    overlap = max(0, min(base_overlap, size // 2))
+    splitter = make_splitter(emb.tokenizer, size, overlap)
     return [c for c in splitter.split_text(text) if c.strip()]
+
+
+def stable_count(read, timeout=120.0, interval=2.0, stable=2):
+    """Poll read() until it returns the same value `stable` times in a row (bounded by timeout).
+
+    Used after the final upsert batch (wait=False): the reported collection count must be the
+    live one, not a lagging snapshot (E5a).
+    """
+    last, seen, t0 = None, 0, time.time()
+    while True:
+        v = read()
+        seen = seen + 1 if v == last else 1
+        last = v
+        if seen >= stable:
+            return v
+        if time.time() - t0 >= timeout:
+            return v
+        time.sleep(interval)
 
 
 def main():
@@ -129,7 +161,7 @@ def main():
 
     size = a.chunk_size if a.chunking == "recursive" else int(a.max_tokens * 0.8)
     overlap = a.chunk_overlap if a.chunking == "recursive" else int(size * 0.1)
-    splitter = make_splitter(emb.tokenizer, size, overlap)
+    window = MODELS[a.model]["max_len"]
 
     def units():
         n = 0
@@ -167,7 +199,7 @@ def main():
         if n <= done_units:
             continue
         h = header(u)
-        cs = chunks_of(u, a.chunking, splitter, emb, a.max_tokens)
+        cs = chunks_of(h, u, a.chunking, emb, size, overlap, window)
         for i, c in enumerate(cs):
             buf.append((h, c, u, i, len(cs)))
         if len(buf) >= a.batch * 8:
@@ -181,8 +213,10 @@ def main():
     flush()
     state.update(units_done=n_units, points=n_points, finished=True)
     state_file.write_text(json.dumps(state))
-    info = client.get_collection(a.collection)
-    print(f"done: {n_units} units -> {n_points} chunks; collection '{a.collection}' has {info.points_count} points "
+    # the final batch was upserted with wait=False; poll the count until stable so the
+    # reported total is the live one (E5a)
+    count = stable_count(lambda: client.get_collection(a.collection).points_count)
+    print(f"done: {n_units} units -> {n_points} chunks; collection '{a.collection}' has {count} points "
           f"in {int(time.time() - t0)} s")
 
 
