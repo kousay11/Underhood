@@ -1,0 +1,11 @@
+{"query": "voyant rouge huile moteur allumé en roulant", "rewrites": ["témoin de pression d'huile moteur allumé"], "make": "Peugeot", "model": "208", "year": 2019, "expect": ["pression d'huile", "huile moteur"], "doc_types": ["warning_light"]}
+{"query": "dhaw el moteur cha3el w zit na9sa", "rewrites": ["voyant moteur allumé et niveau d'huile bas"], "make": "Peugeot", "model": "206", "year": 2005, "expect": ["huile", "moteur"]}
+{"query": "le témoin de température du liquide de refroidissement s'allume", "make": "Renault", "model": "Clio 4", "year": 2015, "expect": ["refroidissement"]}
+{"query": "témoin ABS allumé au tableau de bord", "make": "Kia", "model": "Picanto", "year": 2022, "expect": ["ABS", "antiblocage"]}
+{"query": "comment changer une roue crevée", "rewrites": ["remplacement d'une roue, cric et roue de secours"], "make": "Toyota", "model": "Hilux", "year": 2020, "expect": ["roue", "cric", "crevaison"], "doc_types": ["breakdown"]}
+{"query": "où se trouve la boîte à fusibles", "make": "Citroën", "model": "C3", "year": 2018, "expect": ["fusible"]}
+{"query": "tire pressure warning light is on", "make": "Hyundai", "model": "i20", "year": 2021, "expect": ["tire pressure", "TPMS", "pression des pneus"]}
+{"query": "batterie déchargée, le moteur ne démarre pas", "make": "Dacia", "model": "Sandero", "year": 2020, "expect": ["batterie"]}
+{"query": "code P0420 et voyant moteur orange", "make": "Volkswagen", "model": "Golf", "year": 2012, "expect": ["emission", "engine", "exhaust"]}
+{"query": "le voyant airbag reste allumé", "make": "Peugeot", "model": "206", "year": 2005, "expect": ["airbag"]}
+{"query": "quelle huile moteur utiliser et quelle quantité", "make": "Kia", "model": "Sportage", "year": 2019, "expect": ["huile"], "doc_types": ["maintenance"]}

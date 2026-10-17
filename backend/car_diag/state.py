@@ -1,0 +1,91 @@
+"""Shared graph state + the structured objects agents exchange."""
+import operator
+from typing import Annotated, Literal, Optional, TypedDict
+from pydantic import BaseModel, Field
+
+Urgency = Literal["stop", "soon", "monitor"]   # certainty is tracked separately in `uncertainty`
+
+
+class Vehicle(BaseModel):
+    make: Optional[str] = None
+    model: Optional[str] = None
+    year: Optional[int] = None
+    mileage_km: Optional[int] = None
+
+
+class WarningLight(BaseModel):
+    code: str                      # short id, e.g. "Oil"
+    name: str                      # full class name
+    colour: Literal["red", "amber", "unknown"]
+    confidence: float
+    bbox: Optional[list[float]] = None
+    system: str                    # engine / brakes / electrical / ...
+
+
+class AudioResult(BaseModel):
+    label: str
+    confidence: float
+    top3: list[tuple[str, float]]
+    is_abnormal: bool
+    system: str
+
+
+class Evidence(BaseModel):
+    id: str                        # "S1", "S2"... referenced by hypotheses
+    text: str
+    source: str                    # doc title / manual + page
+    make: Optional[str] = None
+    system: Optional[str] = None
+    score: float = 0.0
+
+
+class Hypothesis(BaseModel):
+    cause: str
+    system: str
+    confidence: float = Field(ge=0, le=1)
+    rationale: str
+    source_ids: list[str] = []
+    dtc_families: list[str] = []
+    checks_first: list[str] = []
+    likely_parts: list[str] = []
+    labour_hours: Optional[str] = None
+    supported: Optional[bool] = None          # set by critic
+    support_score: Optional[float] = None     # set by critic
+
+
+class DiagState(TypedDict, total=False):
+    # ---- raw client inputs
+    image_path: Optional[str]
+    audio_path: Optional[str]
+    audio_context: Optional[str]              # idle | start-up | braking
+    symptoms: Optional[str]
+    vehicle_text: Optional[str]
+    dtc_codes: list[str]
+    language: str                             # language of the client message, e.g. "fr"
+
+    # ---- 1. intake
+    vehicle: Vehicle
+    missing: list[str]
+    route: list[str]
+
+    # ---- 2. perception
+    lights: list[WarningLight]
+    audio: Optional[AudioResult]
+
+    # ---- 3. diagnostic
+    queries: list[str]
+    evidence: list[Evidence]
+    hypotheses: list[Hypothesis]
+
+    # ---- 4. critic
+    urgency: Urgency
+    safety_flags: list[str]
+    uncertainty: str
+
+    # ---- 5. writer
+    report: dict
+    pdf_path: str
+
+    # ---- logs (parallel branches append here, so they need a reducer)
+    trace: Annotated[list[str], operator.add]
+    errors: Annotated[list[str], operator.add]

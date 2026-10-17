@@ -1,0 +1,83 @@
+"""3. Diagnostic agent (RAG): reformulate -> retrieve+rerank (Qdrant, filtered) -> ranked hypotheses."""
+from pydantic import BaseModel, Field
+
+from ..config import settings
+from ..knowledge import AUDIO_INFO, dtc_family
+from ..llm import ask_json
+from ..rag.retriever import retrieve
+from ..state import DiagState, Hypothesis
+
+SYSTEMS = ["engine", "ignition", "fuel", "lubrication", "cooling", "electrical", "brakes", "steering",
+           "accessory_drive", "chassis", "tyres", "safety", "transmission", "exhaust", "general"]
+
+
+class Reformulation(BaseModel):
+    queries: list[str] = Field(description="3-4 short technical English search queries for repair manuals")
+    systems: list[str] = Field(description=f"subset of {SYSTEMS}")
+
+
+class HypothesisList(BaseModel):
+    hypotheses: list[Hypothesis]
+
+
+def observations(state: DiagState) -> str:
+    """Single text block describing everything perceived; reused by critic and writer."""
+    v = state.get("vehicle")
+    lines = [f"Vehicle: {v.model_dump(exclude_none=True) if v else 'unknown'}"]
+    for l in state.get("lights") or []:
+        lines.append(f"Warning light: {l.name} [{l.colour}] (detector conf {l.confidence:.2f}, system {l.system})")
+    a = state.get("audio")
+    if a:
+        ctx = state.get("audio_context") or "unspecified"
+        lines.append(f"Engine sound ({ctx}): {a.label} = {AUDIO_INFO.get(a.label, (0, 0, a.label))[2]} "
+                     f"(classifier conf {a.confidence:.2f}; alternatives {a.top3[1:]})")
+    for c in state.get("dtc_codes") or []:
+        f = dtc_family(c)
+        lines.append(f"DTC {c}: family {f.get('family')} - {f.get('subsystem')}")
+    if state.get("symptoms"):
+        lines.append(f"Client says: {state['symptoms']}")
+    return "\n".join(lines)
+
+
+REFORM_SYS = """You are a master mechanic preparing searches in workshop manuals.
+Turn the observations into precise technical queries (component + symptom + condition,
+include DTC codes and the make when known) and list the vehicle systems involved."""
+
+HYP_SYS = """You are a master mechanic writing a PRE-diagnosis.
+Use ONLY the numbered evidence passages to justify causes; cite them in source_ids (e.g. ["S1","S3"]).
+If no passage supports a cause you may still list it but with source_ids [] and confidence <= 0.4.
+Rank 1-4 hypotheses, most likely first. confidence is a probability 0-1 (they need not sum to 1).
+Weigh perception confidences: a low-confidence classifier output is weak evidence.
+For each: system, short rationale, dtc_families (e.g. "P03xx"), checks_first (cheap, quick checks first),
+likely_parts, labour_hours (range string, e.g. "0.5-1 h")."""
+
+
+def diagnostic_node(state: DiagState) -> dict:
+    obs = observations(state)
+    v = state.get("vehicle")
+
+    # --- query reformulation
+    ref = ask_json(REFORM_SYS, obs, Reformulation)
+    systems = sorted({s for s in ref.systems if s in SYSTEMS}
+                     | {l.system for l in state.get("lights") or []}
+                     | ({state["audio"].system} if state.get("audio") and state["audio"].is_abnormal else set()))
+
+    # --- retrieve + rerank, filtered by make / system
+    try:
+        evidence = retrieve(ref.queries, v.make if v else None, systems)
+        err = []
+    except Exception as e:
+        evidence, err = [], [f"retrieval failed: {e}"]
+
+    ev_txt = "\n\n".join(f"[{e.id}] ({e.source}; make={e.make}; system={e.system})\n{e.text}" for e in evidence) \
+        or "(no evidence retrieved)"
+    hyps = ask_json(HYP_SYS, f"OBSERVATIONS\n{obs}\n\nEVIDENCE\n{ev_txt}", HypothesisList).hypotheses
+
+    valid_ids = {e.id for e in evidence}
+    for h in hyps:                                   # drop hallucinated citations
+        h.source_ids = [i for i in h.source_ids if i in valid_ids]
+    hyps.sort(key=lambda h: -h.confidence)
+
+    return {"queries": ref.queries, "evidence": evidence, "hypotheses": hyps, "errors": err,
+            "trace": [f"diagnostic: {len(evidence)} passages, systems={systems}, "
+                      f"top={hyps[0].cause if hyps else None}"]}

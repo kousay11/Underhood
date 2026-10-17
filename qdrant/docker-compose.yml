@@ -1,0 +1,11 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest   # pin the version you pulled (docker image ls) once it works
+    container_name: ga-qdrant
+    ports:
+      - "6333:6333"   # REST (dashboard: http://localhost:6333/dashboard)
+      - "6334:6334"   # gRPC
+    volumes:
+      - ./storage:/qdrant/storage
+      - ./snapshots:/qdrant/snapshots
+    restart: unless-stopped

@@ -1,0 +1,22 @@
+# python
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/
+training/.venv/
+
+# local secrets + generated state — never commit
+backend/.env
+retrieval/state/
+outputs/
+.pi/
+
+# heavy / copyrighted data, live DB and weights (bind-mounted repo dirs)
+knowledge/
+qdrant/storage/
+qdrant/snapshots/
+models/
+# 181M raw audio dataset
+training/audio/data/
+web/node_modules/
+web/dist/

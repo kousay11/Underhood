@@ -1,0 +1,11 @@
+# Install PyTorch FIRST, matching the machine (see HANDOFF.md, step 3):
+#   NVIDIA GPU:  pip install torch --index-url https://download.pytorch.org/whl/cu124
+#   CPU only:    pip install torch --index-url https://download.pytorch.org/whl/cpu
+# then:  pip install -r requirements.txt
+sentence-transformers>=3.0
+transformers>=4.40
+qdrant-client>=1.12
+langchain-text-splitters>=0.3
+fastapi>=0.110
+uvicorn>=0.29
+numpy
