@@ -1,10 +1,13 @@
-"""3. Diagnostic agent (RAG): reformulate -> retrieve+rerank (Qdrant, filtered) -> ranked hypotheses."""
+"""3. Diagnostic agent (RAG): reformulate -> retrieve over HTTP (retrieval service) -> ranked hypotheses.
+
+Retrieval seam: the retrieval service's /search (citations) + /dtc (full OBDex records). The
+structural DTC decoder in knowledge.dtc_family stays (pure function); the full OBDex record
+from the service is the single DTC knowledge source in the report (ADR-0001)."""
 from pydantic import BaseModel, Field
 
-from ..config import settings
 from ..knowledge import AUDIO_INFO, dtc_family
 from ..llm import ask_json
-from ..rag.retriever import retrieve
+from ..retrieval import dtc as dtc_lookup, search as search_manuals
 from ..state import DiagState, Hypothesis
 
 SYSTEMS = ["engine", "ignition", "fuel", "lubrication", "cooling", "electrical", "brakes", "steering",
@@ -34,8 +37,8 @@ def observations(state: DiagState) -> str:
     for c in state.get("dtc_codes") or []:
         f = dtc_family(c)
         lines.append(f"DTC {c}: family {f.get('family')} - {f.get('subsystem')}")
-    if state.get("symptoms"):
-        lines.append(f"Client says: {state['symptoms']}")
+    if symptoms := state.get("symptoms"):
+        lines.append(f"Client says: {symptoms}")
     return "\n".join(lines)
 
 
@@ -58,26 +61,46 @@ def diagnostic_node(state: DiagState) -> dict:
 
     # --- query reformulation
     ref = ask_json(REFORM_SYS, obs, Reformulation)
+    a = state.get("audio")
     systems = sorted({s for s in ref.systems if s in SYSTEMS}
                      | {l.system for l in state.get("lights") or []}
-                     | ({state["audio"].system} if state.get("audio") and state["audio"].is_abnormal else set()))
+                     | ({a.system} if a and a.is_abnormal else set()))
 
-    # --- retrieve + rerank, filtered by make / system
+    # --- retrieve over HTTP: the retrieval service is the only retrieval seam (ADR-0001).
+    # `systems` no longer drives a vector filter — the corpus has no such axis; only the
+    # one clean mapping goes through doc_types (lit warning lights -> warning_light).
+    doc_types = ["warning_light"] if state.get("lights") else None
     try:
-        evidence = retrieve(ref.queries, v.make if v else None, systems)
+        evidence = search_manuals(ref.queries, v.make if v else None, v.model if v else None,
+                                  v.year if v else None, symptoms=state.get("symptoms"),
+                                  doc_types=doc_types)
         err = []
     except Exception as e:
         evidence, err = [], [f"retrieval failed: {e}"]
 
-    ev_txt = "\n\n".join(f"[{e.id}] ({e.source}; make={e.make}; system={e.system})\n{e.text}" for e in evidence) \
+    ev_txt = "\n\n".join(f"[{e.id}] ({e.source})\n{e.text}" for e in evidence) \
         or "(no evidence retrieved)"
     hyps = ask_json(HYP_SYS, f"OBSERVATIONS\n{obs}\n\nEVIDENCE\n{ev_txt}", HypothesisList).hypotheses
+
+    # --- full OBDex records for the mentioned DTC codes (single DTC knowledge source):
+    # the small structural decoder stays, the service record replaces the bare family labels
+    dtc_records = []
+    for c in state.get("dtc_codes") or []:
+        rec = dict(dtc_family(c))
+        try:
+            obd = dtc_lookup(c)
+            if obd.get("found"):
+                rec.update(obd)
+        except Exception as e:
+            err.append(f"OBDex lookup failed for {c}: {e}")
+        dtc_records.append(rec)
 
     valid_ids = {e.id for e in evidence}
     for h in hyps:                                   # drop hallucinated citations
         h.source_ids = [i for i in h.source_ids if i in valid_ids]
     hyps.sort(key=lambda h: -h.confidence)
 
-    return {"queries": ref.queries, "evidence": evidence, "hypotheses": hyps, "errors": err,
-            "trace": [f"diagnostic: {len(evidence)} passages, systems={systems}, "
+    return {"queries": ref.queries, "evidence": evidence, "hypotheses": hyps, "dtc_records": dtc_records,
+            "errors": err,
+            "trace": [f"diagnostic: {len(evidence)} cited passages, systems={systems}, "
                       f"top={hyps[0].cause if hyps else None}"]}

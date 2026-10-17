@@ -1,0 +1,311 @@
+{
+  "generated_at": "2026-10-18 00:30",
+  "vehicle": {
+    "make": "Peugeot",
+    "model": "208",
+    "year": 2019,
+    "mileage_km": null
+  },
+  "urgency": "soon",
+  "client": {
+    "lights_explained": [
+      "your engine warning light is on"
+    ],
+    "urgency_sentence": "drive gently to a garage within days",
+    "likely_causes": [
+      "a faulty ignition part on cylinder 1"
+    ],
+    "what_to_do_now": [
+      "avoid hard acceleration",
+      "book a garage visit within days"
+    ],
+    "urgency": "SOON - see a garage within days"
+  },
+  "mechanic": {
+    "hypotheses": [
+      {
+        "rank": 1,
+        "cause": "Cylinder 1 ignition coil failed",
+        "system": "ignition",
+        "confidence": 0.35,
+        "supported_by_sources": false,
+        "support_score": 0.0,
+        "rationale": "OBDex P0301 lists the coil as the top cylinder-specific cause",
+        "sources": [
+          "S1: Peugeot 208 (2019-2020) · Instruments de bord > Témoins lumineux (p.15)"
+        ],
+        "dtc_families": [
+          "P03xx"
+        ],
+        "likely_parts": [
+          "ignition coil",
+          "spark plug"
+        ],
+        "labour": "0.5-1 h"
+      },
+      {
+        "rank": 2,
+        "cause": "Worn spark plug on cylinder 1",
+        "system": "ignition",
+        "confidence": 0.35,
+        "supported_by_sources": false,
+        "support_score": 0.0,
+        "rationale": "second OBDex cause for P0301",
+        "sources": [
+          "S1: Peugeot 208 (2019-2020) · Instruments de bord > Témoins lumineux (p.15)"
+        ],
+        "dtc_families": [
+          "P03xx"
+        ],
+        "likely_parts": [
+          "spark plug"
+        ],
+        "labour": "0.5 h"
+      }
+    ],
+    "dtc": [
+      {
+        "code": "P0301",
+        "valid": true,
+        "domain": "powertrain",
+        "generic": true,
+        "family": "P03xx",
+        "subsystem": "ignition system or misfire",
+        "found": true,
+        "category": "powertrain",
+        "title": "Cylinder 1 Misfire Detected",
+        "description": "Misfires concentrated on cylinder 1. A cylinder-specific code points away from shared causes (fuel pressure, MAF) toward components dedicated to that cylinder — coil, spark plug, injector, compression.",
+        "common_causes": [
+          {
+            "cause": "Ignition coil for cylinder 1 failed",
+            "likelihood": "high"
+          },
+          {
+            "cause": "Spark plug for cylinder 1 worn or fouled",
+            "likelihood": "high"
+          },
+          {
+            "cause": "Cylinder 1 injector clogged",
+            "likelihood": "medium"
+          },
+          {
+            "cause": "Low compression on cylinder 1",
+            "likelihood": "low"
+          }
+        ],
+        "symptoms": [
+          "Check engine light on or flashing",
+          "Rough idle and uneven running",
+          "Power loss, hesitation under acceleration",
+          "Increased fuel consumption",
+          "Possible smell of unburned fuel from exhaust"
+        ],
+        "flags": {
+          "mil": true,
+          "emissions_relevant": true,
+          "drive_cycle_required": true
+        },
+        "repair": {
+          "difficulty": "easy",
+          "diy_possible": true,
+          "estimated_cost_eur": [
+            40,
+            800
+          ],
+          "estimated_hours": [
+            0.3,
+            4
+          ]
+        },
+        "related_codes": [
+          "P0302",
+          "P0303",
+          "P0304",
+          "P0305",
+          "P0306",
+          "P0307",
+          "P0308",
+          "P0309",
+          "P0310",
+          "P0311",
+          "P0312"
+        ],
+        "source": "OBDex (CC0), SAE J2012 generic codes"
+      }
+    ],
+    "evidence": [
+      {
+        "id": "S1",
+        "text": "13\nInstruments de bord\n1\nTémoin d'alerte persistant\nL'allumage d'un témoin d'alerte (rouge ou \norange) indique l'apparition d'une anomalie \nnécessitant un diagnostic complémentaire.\nSi un témoin reste allumé\nDans la description des témoins, les renvois \nréférencés (1), (2) et (3) indiquent s'il faut \ns'adresser à un professionnel, en complément \ndes actions immédiates préconisées.\n(1) : L'arrêt du véhicule est impératif.\nStationner dans les meilleures conditions de \nsécurité et couper le contact.\n(2) : Faire appel au réseau PEUGEOT ou à un \natelier qualifié.\n(3) : Se rendre dans le réseau PEUGEOT ou \ndans un atelier qualifié.\nListe des témoins\nTémoins de couleur rouge\nSTOP\nFixe, associé à un autre témoin d'alerte, \naccompagné de l'affichage d'un message \net d'un signal sonore.\nUn dysfonctionnement grave du moteur, du \nsystème de freinage, de la direction assistée, \nde la boîte de vitesses automatique ou une \nanomalie électrique majeure a été détectée.\nEffectuer (1), puis (2).\nSystème d'autodiagnostic moteur \n(Essence ou Diesel)\nFixes.\nUne défaillance majeure du moteur \nest détectée.\nEffectuer (1), puis (2).\nTempérature maxi du liquide de \nrefroidissement\nFixe avec pavés allumés en rouge \n(avec combiné matrice).\nou\nFixe (hors combiné matrice).\nLa température du circuit de refroidissement est \ntrop élevée.\nEffectuer (1), puis attendre le refroidissement du \nmoteur pour compléter le niveau, si nécessaire. \nSi le problème persiste, effectuer (2).\nPression d'huile moteur (Essence ou \nDiesel)\nFixe.\nLe circuit de lubrification du moteur est \ndéfaillant.\nEffectuer (1), puis (2).\nDysfonctionnement du système \n(Électrique)\nFixe.\nUne anomalie est détectée sur le moteur \nélectrique ou sur la batterie de traction.\nEffectuer (1), puis (2).\nCâble branché (Électrique)\nFixe.\nLe démarrage du véhicule est impossible \ntant que le câble de charge est branché au \nconnecteur du véhicule.\nDébrancher le câble de charge et refermer la \ntrappe.\nCharge batterie 12 V\nFixe.\nLe circuit de charge de la batterie est \ndéfaillant (cosses sales, courroie d'alternateur \ndétendue ou sectionnée...).\nEffectuer (1).\nSi le frein de stationnement électrique ne \nfonctionne plus, immobiliser le véhicule :\n►  Avec la boîte de vitesses manuelle, engager \nun rapport.\n►  Avec la boîte de vitesses automatique EAT6, \nengager le sélecteur sur la position P.\n►  Avec la boîte de vitesses automatique EAT8 \nou le sélecteur de marche, installer la cale contre \nl'une des roues.\nNettoyer et resserrer les cosses. Si le témoin ne \ns'éteint pas au démarrage du moteur, effectuer \n(2).\nPorte(s) ouverte(s)\nFixe, associé à un message localisant \nl'ouvrant.\nUne porte ou le hayon est mal fermé (vitesse \ninférieure à 10 km/h).\nFixe, associé à un message localisant",
+        "source": "Peugeot 208 (2019-2020) · Instruments de bord > Témoins lumineux (p.15)",
+        "score": 0.42555275559425354,
+        "header": "Peugeot 208 (2019-2020) · Instruments de bord > Témoins lumineux",
+        "doc_type": [
+          "warning_light"
+        ],
+        "citation": {
+          "doc_id": "4abb38bfeed882ba",
+          "make": "Peugeot",
+          "model": "208",
+          "generation": "p2",
+          "period": "01/10/2019 - 30/11/2020",
+          "year_min": 2019,
+          "year_max": 2020,
+          "page": 15,
+          "source_type": "official",
+          "source_url": "https://public.servicebox.peugeot.com/APddb/modeles/208.p2/eGuide_p21_ed01-19/pdfs/9999_9999_287_fr-FR.pdf",
+          "file": "Peugeot_208.p2_p21_ed01-19_fr_fr.pdf",
+          "doc_format": "eGuide",
+          "language": "fr"
+        }
+      },
+      {
+        "id": "S2",
+        "text": "13\n1\nInstruments de bord\nTémoin\nEtat\nCause\nActions / Observations\nTémoins de couleur orange\nService\nAllumé \ntemporairement, \naccompagné de \nl'affichage d'un \nmessage.\nUne ou plusieurs anomalies \nmineures, sans témoin spécifique, \nsont détectées.\nIdentifiez la cause de l'anomalie à l'aide du message \nqui s'affiche au combiné.\nVous pouvez traiter vous-même certaines anomalies, \ncomme une porte ouverte ou le début de saturation \ndu filtre à particules.\nPour les autres anomalies, comme la défaillance du \nsystème de détection de sous-gonflage, effectuez (3).\nFixe, accompagné \nde l'affichage d'un \nmessage.\nUne ou plusieurs anomalies \nmajeures, sans témoin spécifique, \nsont détectées.\nIdentifiez la cause de l'anomalie à l'aide du message \nqui s'affiche au combiné, puis effectuez (3).\n+\nTémoin de Service \nfixe et témoin de la clé \nd'entretien clignotant \npuis fixe.\nL'échéance de révision est dépassée.\nUniquement avec versions Diesel BlueHDi.\nLa révision de votre véhicule doit être effectuée dès \nque possible.\nPréchauffage \nmoteur Diesel\nAllumé \ntemporairement.\nA la mise du contact, si les conditions \nclimatiques et la température du \nmoteur le nécessitent.\nAttendez l'extinction du témoin avant de démarrer.\nSi le moteur ne démarre pas, remettez le contact \net attendez de nouveau l'extinction du témoin, puis \ndémarrez le moteur.\nPied sur \nl'embrayage\nFixe.\nStop & Start : le passage en mode \nSTART est refusé car la pédale \nd'embrayage n'est pas complètement \nenfoncée.\nDébrayez complètement.\n(3) : Rendez-vous dans le réseau PEUGEOT \nou dans un atelier qualifié.\n(1) : L'arrêt du véhicule est impératif. \nStationnez dans les meilleures conditions de \nsécurité et coupez le contact.\n(2) : Faites appel au réseau PEUGEOT ou à un \natelier qualifié.",
+        "source": "Peugeot 208 (2018-2019) · Témoins lumineux (p.15)",
+        "score": 0.349519282579422,
+        "header": "Peugeot 208 (2018-2019) · Témoins lumineux",
+        "doc_type": [
+          "warning_light"
+        ],
+        "citation": {
+          "doc_id": "6a87c27cd7f51676",
+          "make": "Peugeot",
+          "model": "208",
+          "period": "06/08/2018 - ∞",
+          "year_min": 2018,
+          "year_max": 2019,
+          "page": 15,
+          "source_type": "official",
+          "source_url": "https://public.servicebox.peugeot.com/APddb/modeles/208/eGuide_208_208_ed01-18/pdfs/9999_9999_267_fr-FR.pdf",
+          "file": "Peugeot_208_208_208_ed01-18_fr_fr.pdf",
+          "doc_format": "eGuide",
+          "language": "fr"
+        }
+      },
+      {
+        "id": "S3",
+        "text": "18\nInstruments de bord\nAide au stationnement\nFixe, accompagné de l'affichage d'un \nmessage et d'un signal sonore.\nLe système est défaillant.\nEffectuer (3).\nSous-gonflage\nFixe.\nLa pression est insuffisante dans une ou \nplusieurs roues.\nContrôler la pression des pneumatiques le plus \nrapidement possible.\nRéinitialiser le système de détection après \najustement de la pression.\nTémoin de sous-gonflage \nclignotant puis fixe et témoin de \nService fixe.\nLe système de surveillance de la pression des \npneumatiques est défaillant.\nLa détection de sous-gonflage n'est plus \nassurée.\nDès que possible, vérifier la pression des \npneumatiques et effectuer (3).\nStop & Start (Essence ou Diesel)\nFixe, accompagné de l'affichage d'un \nmessage.\nLe Stop & Start est neutralisé manuellement.\nLe moteur ne se coupera pas au prochain arrêt \nde circulation.\nFixe.\nLe Stop & Start est neutralisé \nautomatiquement.\nLe moteur ne se coupera pas au prochain arrêt \nde circulation, si la température extérieure est :\n–  inférieure à 0 °C,\n–  supérieure à +35 °C.\nClignotant puis fixe, accompagné d'un \nmessage.\nLe système est défaillant.\nEffectuer (3).\nFeu antibrouillard arrière\nFixe.\nLe feu est allumé.\nTémoins de couleur verte\nStop & Start (Essence ou Diesel)\nFixe.\nÀ l'arrêt du véhicule, le Stop & Start a mis \nle moteur en mode STOP.\nClignotant temporairement.\nLe mode STOP est momentanément \nindisponible ou le mode START s'est \nautomatiquement déclenché.\nVéhicule prêt à rouler (Électrique)\nFixe, accompagné d'un signal sonore lors \nde son allumage.\nLe véhicule est prêt à rouler et les équipements \nde confort thermique sont disponibles.\nLe témoin s'éteint au-delà de 5 km/h environ et \nse rallume à l'arrêt du véhicule.\nArrêter le moteur pour éteindre le témoin et \nquitter le véhicule.\nPark Assist ou Full Park Assist\nFixe.\nLa fonction est active.\nAide au maintien de la position dans la \nvoie\nFixe.\nLa fonction a été activée.\nToutes les conditions sont remplies : le système \nfonctionne.\nEssuyage automatique\nFixe.\nLe balayage automatique de l'essuie-vitre \navant est activé.\nIndicateurs de direction\nClignotants avec bruiteur.\nLes feux indicateurs de direction sont \nallumés.\nFeux de position\nFixe.\nLes feux sont allumés.\nFeux de croisement\nFixe.\nLes feux sont allumés.\nCommutation automatique des feux de \nroute\nFixes.\nLa fonction a été activée via l'écran \ntactile (menu Conduite / Véhicule).\nLa commande d'éclairage est sur la position \n\"AUTO\".",
+        "source": "Peugeot 208 (2019-2020) · Instruments de bord > Témoins lumineux (p.20)",
+        "score": 0.33441925048828125,
+        "header": "Peugeot 208 (2019-2020) · Instruments de bord > Témoins lumineux",
+        "doc_type": [
+          "warning_light"
+        ],
+        "citation": {
+          "doc_id": "4abb38bfeed882ba",
+          "make": "Peugeot",
+          "model": "208",
+          "generation": "p2",
+          "period": "01/10/2019 - 30/11/2020",
+          "year_min": 2019,
+          "year_max": 2020,
+          "page": 20,
+          "source_type": "official",
+          "source_url": "https://public.servicebox.peugeot.com/APddb/modeles/208.p2/eGuide_p21_ed01-19/pdfs/9999_9999_287_fr-FR.pdf",
+          "file": "Peugeot_208.p2_p21_ed01-19_fr_fr.pdf",
+          "doc_format": "eGuide",
+          "language": "fr"
+        }
+      },
+      {
+        "id": "S4",
+        "text": "18\nInstruments de bord\nTémoin\nEtat\nCause\nActions / Observations\n+\n+\nSystème \nd'antipollution \nSCR\nFixes dès la mise du \ncontact, accompagné \nd'un signal sonore et \nd'un message.\nUn dysfonctionnement du système \nd'antipollution SCR a été détecté.\nCette alerte disparait dès que le niveau d'émission des \ngaz d'échappement redevient conforme.\nTémoin d'AdBlue® \nclignotant dès la \nmise du contact, \nassocié aux témoins \nde Service et \nd'Autodiagnostic \nmoteur fixes, \naccompagnés d'un \nsignal sonore et d'un \nmessage indiquant \nl'autonomie de \nroulage.\nSelon le message affiché, vous \npouvez parcourir jusqu'à 1 100 km \navant le déclenchement du dispositif \nd'antidémarrage du moteur.\nEffectuez (3) au plus tôt pour éviter le blocage du \ndémarrage.\nTémoin d'AdBlue® \nclignotant dès la \nmise du contact, \nassocié aux témoins \nde Service et \nd'Autodiagnostic \nmoteur fixes, \naccompagnés d'un \nsignal sonore et d'un \nmessage.\nLe dispositif d'antidémarrage \nempêche le redémarrage du moteur \n(dépassement de la limite de roulage \nautorisée après confirmation du \ndysfonctionnement du système \nd'antipollution).\nPour redémarrer le moteur, effectuez (2).\nFeu \nantibrouillard \narrière\nFixe.\nLe feu est allumé.",
+        "source": "Peugeot 208 (2018-2019) · Témoins lumineux (p.20)",
+        "score": 0.24958400428295135,
+        "header": "Peugeot 208 (2018-2019) · Témoins lumineux",
+        "doc_type": [
+          "warning_light"
+        ],
+        "citation": {
+          "doc_id": "6a87c27cd7f51676",
+          "make": "Peugeot",
+          "model": "208",
+          "period": "06/08/2018 - ∞",
+          "year_min": 2018,
+          "year_max": 2019,
+          "page": 20,
+          "source_type": "official",
+          "source_url": "https://public.servicebox.peugeot.com/APddb/modeles/208/eGuide_208_208_ed01-18/pdfs/9999_9999_267_fr-FR.pdf",
+          "file": "Peugeot_208_208_208_ed01-18_fr_fr.pdf",
+          "doc_format": "eGuide",
+          "language": "fr"
+        }
+      },
+      {
+        "id": "S5",
+        "text": "10\nInstruments de bord\nTémoins lumineux\nAffichés sous forme de pictogrammes, les \ntémoins lumineux vous informent de l'apparition \nd'une anomalie (témoins d'alerte), ou de \nl'état de marche d'un système (témoins de \nmarche ou de neutralisation). Certains témoins \nprésentent deux types d'allumage (fixe, ou \nclignotant) et/ou plusieurs couleurs.\nAvertissements associés\nL'allumage d'un témoin peut être accompagné \nd'un signal sonore et/ou de l'affichage d'un \nmessage sur un afficheur.\nLa mise en relation des avertissements avec \nl'état de fonctionnement du véhicule permet \nde savoir si la situation est normale ou si une \nanomalie est apparue : consultez la description \nde chaque témoin pour plus d'information.\nÀ la mise du contact\nCertains témoins d'alerte, de couleur \nrouge ou orange, s'allument pendant \nquelques secondes. Dès le démarrage du \nmoteur, ces témoins doivent s'éteindre.\n(1) : L'arrêt du véhicule est impératif. \nStationnez dans les meilleures conditions de \nsécurité et coupez le contact.\n(2) : Faites appel au réseau PEUGEOT ou à un \natelier qualifié.\n(3) : Rendez-vous dans le réseau PEUGEOT \nou dans un atelier qualifié.\nProgramme sport.\nProgramme neige (selon \nmotorisation).\nRemise à zéro du \nkilométrage journalier\nLe kilométrage journalier affiché, appuyez \nquelques secondes sur le bouton.\nTémoin d'alerte persistant\nMoteur tournant ou véhicule roulant, l'allumage \nd'un témoin d'alerte (rouge ou orange) indique \nl'apparition d'une anomalie nécessitant \nun diagnostic complémentaire, à l'aide du \nmessage associé éventuel et de la description \ndu témoin dans la documentation.\nSi un témoin reste allumé\nDans la description des témoins, les renvois \nréférencés (1) (2) et (3) vous indiquent si vous \ndevez vous adresser à un professionnel, \nen complément des actions immédiates \npréconisées.",
+        "source": "Peugeot 208 (2018-2019) · Témoins lumineux (p.12)",
+        "score": 0.20960548520088196,
+        "header": "Peugeot 208 (2018-2019) · Témoins lumineux",
+        "doc_type": [
+          "warning_light"
+        ],
+        "citation": {
+          "doc_id": "6a87c27cd7f51676",
+          "make": "Peugeot",
+          "model": "208",
+          "period": "06/08/2018 - ∞",
+          "year_min": 2018,
+          "year_max": 2019,
+          "page": 12,
+          "source_type": "official",
+          "source_url": "https://public.servicebox.peugeot.com/APddb/modeles/208/eGuide_208_208_ed01-18/pdfs/9999_9999_267_fr-FR.pdf",
+          "file": "Peugeot_208_208_208_ed01-18_fr_fr.pdf",
+          "doc_format": "eGuide",
+          "language": "fr"
+        }
+      },
+      {
+        "id": "S6",
+        "text": "126\nConduite\nDésactivation / Activation\n \n \n \n \n►  À tout moment, appuyer sur ce bouton pour \ndésactiver / réactiver le système. \nLa désactivation est signalée par \nl'allumage du voyant du bouton et de ce \ntémoin au combiné.\nLe système est automatiquement réactivé à \nchaque mise du contact.\nAnomalie de \nfonctionnement\nLe dysfonctionnement du système \nest indiqué par l'allumage de ces \ntémoins au combiné, accompagné de l'affichage \nd'un message et d'un signal sonore.\nFaire vérifier le système par le réseau \nPEUGEOT ou par un atelier qualifié.\nSurveillance d'angles \nmorts\nSe reporter aux Recommandations générales \ndes aides à la conduite et à la manœuvre .\n \n \nCe système comporte des capteurs, placés sur \nles côtés des pare-chocs, et avertit le conducteur \nde la présence potentiellement dangereuse d'un \nautre véhicule (automobile, camion, moto) dans \nles zones d'angle mort de son véhicule (zones \nmasquées du champ de vision du conducteur).\n \n \nL'alerte est donnée par un voyant lumineux \nfixe qui apparaît dans le rétroviseur du côté \nconcerné :\n–  De manière immédiate, lorsque l'on est \ndoublé.\n–  Après un délai d'une seconde environ, lorsque \nl'on dépasse lentement un véhicule.\nActivation / Désactivation\nLe paramétrage se fait par le menu \nConduite / Véhicule de l'écran tactile.\nAu démarrage du véhicule, le voyant lumineux \ns'allume dans chaque rétroviseur pour signaler \nl'activation du système.\nL'état du système reste en mémoire à la coupure \ndu contact.\nLe système sera désactivé \nautomatiquement en cas de remorquage \navec un dispositif d'attelage homologué par \nPEUGEOT.\nConditions de \nfonctionnement\n–  Tous les véhicules roulent dans le même sens \nde circulation et sur des voies contiguës.\n–  La vitesse de votre véhicule est comprise \nentre 12 km/h et 140 km/h (versions sans Park \nAssist ou Full Park Assist) ou entre 30 km/h et \n140 km/h (versions avec Park Assist ou Full Park \nAssist).\n–  En dépassant un véhicule, l'écart de vitesse \nest inférieur à 10 km/h.\n–  En étant dépassé par un véhicule, l'écart de \nvitesse est inférieur à 25 km/h.\n–  Le flux de circulation est fluide.\n–  En cas de manœuvre de dépassement, \ncelle-ci se prolonge et le véhicule dépassé \nstagne dans la zone d'angle mort.",
+        "source": "Peugeot 208 (2019-2020) · Conduite > Surveillance d'angles morts (p.128)",
+        "score": 0.16800305247306824,
+        "header": "Peugeot 208 (2019-2020) · Conduite > Surveillance d'angles morts",
+        "doc_type": [
+          "warning_light"
+        ],
+        "citation": {
+          "doc_id": "4abb38bfeed882ba",
+          "make": "Peugeot",
+          "model": "208",
+          "generation": "p2",
+          "period": "01/10/2019 - 30/11/2020",
+          "year_min": 2019,
+          "year_max": 2020,
+          "page": 128,
+          "source_type": "official",
+          "source_url": "https://public.servicebox.peugeot.com/APddb/modeles/208.p2/eGuide_p21_ed01-19/pdfs/9999_9999_287_fr-FR.pdf",
+          "file": "Peugeot_208.p2_p21_ed01-19_fr_fr.pdf",
+          "doc_format": "eGuide",
+          "language": "fr"
+        }
+      }
+    ],
+    "checks_first": [
+      "swap coil 1 with coil 2 and re-read",
+      "inspect spark plug 1"
+    ],
+    "perception": {
+      "lights": [],
+      "audio": null,
+      "audio_context": null
+    },
+    "attachments": {
+      "photo": null,
+      "audio": null
+    },
+    "safety_flags": [
+      "Unsupported claim (no matching source): 'Cylinder 1 ignition coil failed'",
+      "Unsupported claim (no matching source): 'Worn spark plug on cylinder 1'"
+    ],
+    "missing_inputs": [
+      "mileage",
+      "dashboard photo",
+      "engine sound"
+    ],
+    "processing_errors": []
+  },
+  "uncertainty": "UNCERTAIN: no hypothesis reaches the confidence threshold. A physical inspection is required.",
+  "disclaimer": "Pre-diagnosis, not a repair decision."
+}

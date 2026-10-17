@@ -33,13 +33,9 @@ class Settings:
     critic_model: str = os.getenv("CRITIC_MODEL", "LiquidAI/d1-3B")
     critic_device: str = os.getenv("CRITIC_DEVICE", "auto")             # auto | cuda | mps | cpu
 
-    # --- RAG
-    qdrant_url: str = os.getenv("QDRANT_URL", "http://localhost:6333")
-    qdrant_collection: str = os.getenv("QDRANT_COLLECTION", "car_manuals")
-    embed_model: str = os.getenv("EMBED_MODEL", "BAAI/bge-m3")
-    rerank_model: str = os.getenv("RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
-    retrieve_k: int = int(os.getenv("RETRIEVE_K", 30))
-    rerank_k: int = int(os.getenv("RERANK_K", 6))
+    # --- Retrieval (handoff retrieval service; ADR-0001: the only retrieval seam)
+    retrieval_url: str = os.getenv("RETRIEVAL_URL", "http://localhost:8010")
+    retrieval_limit: int = int(os.getenv("RETRIEVAL_LIMIT", 6))
 
     # --- Safety thresholds
     low_conf: float = _f("LOW_CONF", 0.55)          # below -> "uncertain"

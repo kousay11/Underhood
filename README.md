@@ -92,7 +92,7 @@ VRAM budget (after, worst case with the critic resident): model server ~10–12 
 
 - `backend/car_diag/knowledge.py`: light → default colour/system, audio label → system, DTC families.
 - `ALWAYS_STOP_LIGHTS` in `backend/car_diag/agents/critic.py`: lights that force STOP even if photographed amber.
-- `backend/.env`: `LOW_CONF`, `SUPPORT_MIN`, `AUDIO_MIN_CONF`, `YOLO_CONF`, retrieval `RETRIEVE_K` / `RERANK_K`.
+- `backend/.env`: `LOW_CONF`, `SUPPORT_MIN`, `AUDIO_MIN_CONF`, `YOLO_CONF`, retrieval `RETRIEVAL_URL` / `RETRIEVAL_LIMIT`.
 
 ## Docs
 

@@ -33,10 +33,11 @@ class AudioResult(BaseModel):
 class Evidence(BaseModel):
     id: str                        # "S1", "S2"... referenced by hypotheses
     text: str
-    source: str                    # doc title / manual + page
-    make: Optional[str] = None
-    system: Optional[str] = None
+    source: str                    # manual + section + page, e.g. "Peugeot 208 (2019-2020) · X > Y (p.17)"
     score: float = 0.0
+    header: str = ""               # retrieval-service header (make model (years) · section path)
+    doc_type: list[str] = []       # corpus doc types (warning_light / maintenance / breakdown)
+    citation: dict = {}            # retrieval-service citation payload (page, file, source_url, ...)
 
 
 class Hypothesis(BaseModel):
@@ -76,6 +77,7 @@ class DiagState(TypedDict, total=False):
     queries: list[str]
     evidence: list[Evidence]
     hypotheses: list[Hypothesis]
+    dtc_records: list[dict]                 # full OBDex records (merged with the family decode)
 
     # ---- 4. critic
     urgency: Urgency

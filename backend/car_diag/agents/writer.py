@@ -45,10 +45,10 @@ def writer_node(state: DiagState) -> dict:
         for c in h.checks_first:
             if c not in checks:
                 checks.append(c)
-    a = state.get("audio")
+    a, v = state.get("audio"), state.get("vehicle")
     report = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M"),
-        "vehicle": state["vehicle"].model_dump() if state.get("vehicle") else {},
+        "vehicle": v.model_dump() if v else {},
         "urgency": urgency,
         "client": {**client.model_dump(), "urgency": URGENCY_TEXT[urgency]},
         "mechanic": {
@@ -58,7 +58,8 @@ def writer_node(state: DiagState) -> dict:
                             "sources": [f"{i_}: {ev[i_].source}" for i_ in h.source_ids if i_ in ev],
                             "dtc_families": h.dtc_families, "likely_parts": h.likely_parts,
                             "labour": h.labour_hours} for i, h in enumerate(hyps)],
-            "dtc": [dtc_family(c) for c in state.get("dtc_codes") or []],
+            "dtc": state.get("dtc_records") or [dtc_family(c) for c in state.get("dtc_codes") or []],
+            "evidence": [e.model_dump() for e in state.get("evidence") or []],
             "checks_first": checks[:8],
             "perception": {
                 "lights": [l.model_dump() for l in state.get("lights") or []],
@@ -82,6 +83,33 @@ def writer_node(state: DiagState) -> dict:
 
 
 # ------------------------------------------------------------------ PDF
+def dtc_pdf_lines(r: dict) -> list[str]:
+    """One DTC record (OBDex, merged with the family decode) -> work-order PDF lines."""
+    if r.get("found"):
+        head = f"{r['code']} - {r.get('title') or '?'}"
+        if r.get("category"):
+            head += f" [{r['category']}]"
+    else:
+        head = f"{r['code']}: family {r.get('family', '?')} - {r.get('subsystem', 'invalid')}"
+    lines = [head]
+    if r.get("common_causes"):
+        lines.append("Common causes: " + "; ".join(
+            f"{c.get('cause', '?')} ({c.get('likelihood', '?')})" for c in r["common_causes"]))
+    if r.get("symptoms"):
+        lines.append("Symptoms: " + "; ".join(r["symptoms"]))
+    rep = r.get("repair") or {}
+    if rep:
+        s = "Repair: " + str(rep.get("difficulty", "?"))
+        if rep.get("estimated_hours"):
+            s += f", {rep['estimated_hours'][0]}-{rep['estimated_hours'][1]} h"
+        if rep.get("estimated_cost_eur"):
+            s += f", {rep['estimated_cost_eur'][0]}-{rep['estimated_cost_eur'][1]} EUR"
+        if rep.get("diy_possible"):
+            s += " (DIY possible)"
+        lines.append(s)
+    return lines
+
+
 def render_pdf(r: dict, path: str) -> str:
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet
@@ -114,7 +142,7 @@ def render_pdf(r: dict, path: str) -> str:
                                                    f"{r['generated_at']}")]
     for f in m["safety_flags"]:
         story.append(P("SAFETY: " + f))
-    rows = [["#", "Hypothesis", "System", "Conf.", "Sourced", "Parts / labour"]]
+    rows: list = [["#", "Hypothesis", "System", "Conf.", "Sourced", "Parts / labour"]]
     for h in m["hypotheses"]:
         rows.append([h["rank"], P(h["cause"]), h["system"], f"{h['confidence']:.0%}",
                      "yes" if h["supported_by_sources"] else "NO",
@@ -129,8 +157,13 @@ def render_pdf(r: dict, path: str) -> str:
                   P("DTC families: " + (", ".join(h["dtc_families"]) or "-")),
                   P("Sources: " + ("; ".join(h["sources"]) or "none"))]
     if m["dtc"]:
-        story += [P("DTC codes read", "Heading3"),
-                  bullets([f"{d['code']}: {d.get('family', '?')} - {d.get('subsystem', 'invalid')}" for d in m["dtc"]])]
+        story.append(P("DTC codes read", "Heading3"))
+        for d in m["dtc"]:                                  # full OBDex record per code (causes, symptoms, repair)
+            for i, line in enumerate(dtc_pdf_lines(d)):
+                story.append(P(line, "Heading4" if i == 0 else "BodyText"))
+        src = next((d.get("source") for d in m["dtc"] if d.get("source")), None)
+        if src:
+            story.append(P("DTC knowledge: " + src, "Italic"))
     p = m["perception"]
     story += [P("Perception results", "Heading3"),
               bullets([f"{l['name']} - {l['colour']} - {l['confidence']:.0%}" for l in p["lights"]]

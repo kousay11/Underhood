@@ -9,7 +9,7 @@ YOLO_CLASSES = ['Anti Lock Braking System', 'Braking System Issue', 'Charging Sy
 YOLO_SHORT = ["ABS", "Brake", "Charge", "CheckEng", "ESP", "Overheat", "Oil", "Tire", "Master", "Airbag"]
 
 # colour the symbol has on most cars (used when the crop colour can't be measured)
-# + system tag used to filter the RAG collection
+# + system tag (shapes the search queries and the report — not a vector filter)
 LIGHT_INFO = {
     "ABS":      ("amber", "brakes"),
     "Brake":    ("red",   "brakes"),
