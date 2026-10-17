@@ -51,12 +51,19 @@ old by ID). Stale state file deleted beforehand for a clean start.
 
 ## Harness (15 queries, k=5, full pipeline; rerank on CPU because the GPU was occupied)
 
-| run | index | query code | hit@5 | MRR |
-|---|---|---|---|---|
-| before (2026-10-17, pre-re-ingestion) | old (31-bit IDs, old chunking) | old | 0.867 | 0.833 |
-| after (post re-ingestion) | new (32-bit IDs, E5b chunking) | new | see `u02-harness-after.json` | see `u02-harness-after.json` |
+| run | index | query code | hit@5 | MRR | ms/query |
+|---|---|---|---|---|---|
+| before (2026-10-17, pre-re-ingestion) | old (31-bit IDs, old chunking) | old | 0.867 | 0.833 | 16,371 |
+| after (post re-ingestion) | new (32-bit IDs, E5b chunking) | new | 0.867 | 0.833 | 17,296 |
 
 Raw reports: `u02-harness-before.json`, `u02-harness-after.json` (same directory).
+
+Interpretation: scores are unchanged on this 15-query set — expected, because the dense +
+rerank legs dominate ranking and the fixes are correctness fixes (token space, no truncation,
+exact counts). The 4 regression queries (niveau/niveaux family, chassis, tapis) all still hit
+after the re-ingestion, which is the guard the campaign is about: the token-space change may
+never degrade what matched before, and identical-surface matching for the exception words
+survives the index/query fold change.
 
 ## Notes / KNOWN
 

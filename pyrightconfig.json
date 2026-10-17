@@ -1,0 +1,5 @@
+{
+  "venv": ".venv",
+  "extraPaths": ["retrieval"],
+  "include": ["retrieval", "backend"]
+}

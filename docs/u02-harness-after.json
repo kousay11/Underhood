@@ -1,0 +1,9 @@
+{
+ "manuals_structure": {
+  "full": {
+   "hit@5": 0.867,
+   "MRR": 0.833,
+   "avg_ms": 17296
+  }
+ }
+}
