@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--embed-model", choices=list(MODELS), default=DEFAULT_MODEL)
     ap.add_argument("--qdrant-url", default=QDRANT_URL)
     ap.add_argument("--qdrant-path")
+    ap.add_argument("--device", help="cuda / cpu (default: cuda if available)")
     ap.add_argument("--details", action="store_true")
     ap.add_argument("--out", help="write the report as JSON")
     a = ap.parse_args()
@@ -55,7 +56,8 @@ def main():
     client = QdrantClient(path=a.qdrant_path) if a.qdrant_path else QdrantClient(url=a.qdrant_url)
     configs = ABLATION if a.ablation else FULL
     needs_rr = any(c["rerank"] for _, c in configs) and a.reranker != "none"
-    r = Retriever(client, Embedder(a.embed_model), Reranker(a.reranker) if needs_rr else None)
+    r = Retriever(client, Embedder(a.embed_model, device=a.device),
+                  Reranker(a.reranker, device=a.device) if needs_rr else None)
     qs = list(read_jsonl(a.queries))
     report = {}
     for col in a.collections:

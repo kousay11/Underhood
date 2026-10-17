@@ -9,3 +9,7 @@
 {"query": "code P0420 et voyant moteur orange", "make": "Volkswagen", "model": "Golf", "year": 2012, "expect": ["emission", "engine", "exhaust"]}
 {"query": "le voyant airbag reste allumé", "make": "Peugeot", "model": "206", "year": 2005, "expect": ["airbag"]}
 {"query": "quelle huile moteur utiliser et quelle quantité", "make": "Kia", "model": "Sportage", "year": 2019, "expect": ["huile"], "doc_types": ["maintenance"]}
+{"query": "comment vérifier le niveaux de liquide de frein", "make": "Citroën", "model": "Ami", "year": 2026, "expect": ["niveaux", "niveau"], "doc_types": ["maintenance"]}
+{"query": "quel est le niveau du liquide de refroidissement", "make": "BYD", "model": "Atto 2", "year": 2025, "expect": ["niveau"], "doc_types": ["maintenance"]}
+{"query": "faut-il vérifier le chassis et la suspension avant l'entretien", "make": "BYD", "model": "Atto 2", "year": 2025, "expect": ["chassis"], "doc_types": ["maintenance"]}
+{"query": "comment nettoyer les tapis et moquettes de l'intérieur", "make": "BYD", "model": "Atto 3", "year": 2025, "expect": ["tapis"], "doc_types": ["maintenance"]}
