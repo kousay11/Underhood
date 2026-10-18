@@ -13,20 +13,24 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, ValidationError
 
 from .config import settings
+from .providers import Provider
 
 T = TypeVar("T", bound=BaseModel)
 
 
 @lru_cache
-def get_llm(temperature: float | None = None) -> ChatOpenAI:
-    return ChatOpenAI(
-        base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key,
-        model=settings.llm_model,
-        temperature=settings.llm_temperature if temperature is None else temperature,
-        timeout=120,
-        max_retries=2,
-    )
+def _cached_llm(base_url: str, api_key: str, model: str, temperature: float) -> ChatOpenAI:
+    return ChatOpenAI(base_url=base_url, api_key=api_key, model=model, temperature=temperature,
+                      timeout=120, max_retries=2)
+
+
+def get_llm(temperature: float | None = None, provider: Provider | None = None) -> ChatOpenAI:
+    """The run's text LLM: the per-run provider (validated at the service boundary) or the
+    env default."""
+    temp = settings.llm_temperature if temperature is None else temperature
+    if provider is None:
+        return _cached_llm(settings.llm_base_url, settings.llm_api_key, settings.llm_model, temp)
+    return _cached_llm(provider.base_url, str(provider.api_key), provider.model, temp)
 
 
 def _extract_json(text: str) -> str:
@@ -42,9 +46,10 @@ def _extract_json(text: str) -> str:
     return text[s:e + 1]
 
 
-def ask_json(system: str, user: str, schema: Type[T], retries: int = 1) -> T:
+def ask_json(system: str, user: str, schema: Type[T], retries: int = 1,
+             provider: Provider | None = None) -> T:
     """Call the LLM and return a validated pydantic object."""
-    llm = get_llm()
+    llm = get_llm(provider=provider)
     schema_hint = json.dumps(schema.model_json_schema(), ensure_ascii=False)
     msgs = [SystemMessage(system + "\n\nReply with ONE JSON object matching this JSON schema, "
                                    "no prose:\n" + schema_hint),

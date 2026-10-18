@@ -43,7 +43,7 @@ port, not by file path).
 |---|---|---|---|
 | 1 | Qdrant | 6333 (REST) / 6334 (gRPC) | `docker compose -f qdrant/docker-compose.yml up -d` |
 | 2 | Retrieval (embed_api) | 8010 | `PYTHONPATH=retrieval .venv/bin/python -m uvicorn embed_api:app --host 0.0.0.0 --port 8010` |
-| 3 | Backend (diagnostic graph) | 8011 | `PYTHONPATH=backend .venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8011` (repo root) — `backend/server.py`: FastAPI SSE stream of the graph (`/diag/run`, `/diag/resume`, `/diag/reports/{id}.pdf`, `/diag/health`) |
+| 3 | Backend (diagnostic graph) | 8011 | `PYTHONPATH=backend .venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8011` (repo root) — `backend/server.py`: FastAPI SSE stream of the graph (`/diag/run`, `/diag/resume`, `/diag/reports/{id}.pdf`, `/diag/health`) + model providers (`/diag/models`, `/diag/models/default`) |
 | 4 | Web UI | 5173 | `cd web && npm install && npm run dev` |
 | 5 | Model server (llama-swap) | 8080 | the existing OpenAI-compatible LLM/VLM server (external; not managed by this repo) |
 
@@ -56,6 +56,20 @@ Health: `curl http://localhost:8010/health`.
 Backend env: `backend/.env` (copy `backend/.env.example`; LLM/VLM endpoints,
 `YOLO_WEIGHTS=models/best.pt`, `AUDIO_MODEL_DIR=models/car-audio-v3-best`, critic
 settings, `LOW_CONF`, `SUPPORT_MIN`, `AUDIO_MIN_CONF`, `YOLO_CONF`).
+
+**Model providers (U-06):** the `llm` and `vlm` roles are OpenAI-compatible
+`(base_url, api_key, model, capabilities)`. `GET /diag/models` serves the UI picker's
+allow-list (the env-configured provider + the models the local model server currently
+serves, via `LOCAL_MODELS_URL`; `VISION_MODELS` marks the ids that carry a vision
+projection) and the current per-role default; `POST /diag/models/default {role, model}`
+persists the default (backend-owned `model_defaults.json`). Per-run overrides
+(`llm_model`/`vlm_model` + optional `*_base_url`/`*_api_key` form fields on `/diag/run`)
+are validated against the allow-list — unknown model → 400 with the allowed list, never
+a silent fallback — and apply to **every LLM call of that run** (no mixed generations
+mid-run). The defaults point at actually-served local models (no dead port, no unserved
+name). Local VLMs registered in llama-swap: `qwen3.5-9b-thinking` (vision-capable — its
+start script loads `--mmproj`) and `minicpm-v-4.7-1b` (openbmb/MiniCPM-V-4.7-1B GGUF +
+mmproj, `~/scripts/start_minicpmv47-1b.sh`, ~3 GB VRAM).
 
 The backend's in-process models (critic d1, AST, YOLO) run **on CPU by default**
 (`CRITIC_DEVICE` / `BACKEND_DEVICE`): the GPU is shared with the local LLM stack

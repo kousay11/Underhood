@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from ..config import settings
 from ..knowledge import dtc_family
 from ..llm import ask_json
+from ..providers import run_provider
 from ..state import DiagState
 
 DISCLAIMER = "Pre-diagnosis, not a repair decision."
@@ -38,7 +39,8 @@ def writer_node(state: DiagState) -> dict:
              "lights": [f"{l.name} ({l.colour})" for l in state.get("lights") or []],
              "hypotheses": [{"cause": h.cause, "confidence": h.confidence} for h in hyps[:3]],
              "uncertainty": state.get("uncertainty"), "safety_flags": state.get("safety_flags")}
-    client = ask_json(CLIENT_SYS, json.dumps(brief, ensure_ascii=False), ClientMessage)
+    client = ask_json(CLIENT_SYS, json.dumps(brief, ensure_ascii=False), ClientMessage,
+                      provider=run_provider(state, "llm"))
 
     # ---- register 2: mechanic (assembled deterministically: no rewriting of verified facts)
     checks = []

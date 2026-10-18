@@ -1,6 +1,7 @@
 """All settings come from environment variables (or a .env file)."""
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -12,16 +13,32 @@ def _f(name, default):
 
 @dataclass(frozen=True)
 class Settings:
-    # --- Text LLM (any OpenAI-compatible server: vLLM, llama.cpp, Ollama, LM Studio...)
-    llm_base_url: str = os.getenv("LLM_BASE_URL", "http://localhost:8000/v1")
+    # --- Text LLM (any OpenAI-compatible server: vLLM, llama.cpp, Ollama, LM Studio, llama-swap...).
+    # Defaults point at the local model server's actually-served model (U-06: no dead port,
+    # no unserved model name).
+    llm_base_url: str = os.getenv("LLM_BASE_URL", "http://localhost:8080/v1")
     llm_api_key: str = os.getenv("LLM_API_KEY", "not-needed")
-    llm_model: str = os.getenv("LLM_MODEL", "Qwen/Qwen2.5-7B-Instruct")
+    llm_model: str = os.getenv("LLM_MODEL", "qwen3.5-9b-thinking")
     llm_temperature: float = _f("LLM_TEMPERATURE", 0.1)
 
-    # --- Optional VLM for the vision branch (VISION_BACKEND=vlm), also OpenAI-compatible
+    # --- Optional VLM for the vision branch (VISION_BACKEND=vlm), also OpenAI-compatible.
+    # Default: the local 9B, which IS vision-capable (its start script loads --mmproj).
     vision_backend: str = os.getenv("VISION_BACKEND", "yolo")          # yolo | vlm
-    vlm_base_url: str = os.getenv("VLM_BASE_URL", os.getenv("LLM_BASE_URL", "http://localhost:8000/v1"))
-    vlm_model: str = os.getenv("VLM_MODEL", "Qwen/Qwen2.5-VL-7B-Instruct")
+    vlm_base_url: str = os.getenv("VLM_BASE_URL", os.getenv("LLM_BASE_URL", "http://localhost:8080/v1"))
+    vlm_model: str = os.getenv("VLM_MODEL", "qwen3.5-9b-thinking")
+
+    # --- Model-provider allow-list (U-06): the local model server whose /models feed the
+    # picker's allow-list (llama-swap by default; the key defaults to the LLM key).
+    local_models_url: str = os.getenv("LOCAL_MODELS_URL", "http://localhost:8080/v1")
+    local_models_api_key: str = os.getenv("LOCAL_MODELS_API_KEY",
+                                          os.getenv("LLM_API_KEY", "not-needed"))
+    # Local model ids that carry a vision projection (the vlm role's candidates advertise it)
+    vision_models: str = os.getenv("VISION_MODELS", "qwen3.5-9b-thinking,minicpm-v-4.7-1b")
+
+    # --- Persisted model default (POST /diag/models/default, backend-owned file)
+    model_defaults_file: str = os.getenv(
+        "MODEL_DEFAULTS_FILE",
+        str(Path(__file__).resolve().parents[1] / "model_defaults.json"))
 
     # --- Perception models (your trained weights)
     yolo_weights: str = os.getenv("YOLO_WEIGHTS", "models/best.pt")

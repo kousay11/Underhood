@@ -7,6 +7,7 @@ training/.venv/
 
 # local secrets + generated state — never commit
 backend/.env
+backend/model_defaults.json
 retrieval/state/
 outputs/
 .pi/

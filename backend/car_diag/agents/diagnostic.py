@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from ..knowledge import AUDIO_INFO, dtc_family
 from ..llm import ask_json
+from ..providers import run_provider
 from ..retrieval import dtc as dtc_lookup, search as search_manuals
 from ..state import DiagState, Hypothesis
 
@@ -62,7 +63,8 @@ def diagnostic_node(state: DiagState) -> dict:
     v = state.get("vehicle")
 
     # --- query reformulation
-    ref = ask_json(REFORM_SYS, obs, Reformulation)
+    p = run_provider(state, "llm")   # the run's LLM provider: every LLM call of the run uses it
+    ref = ask_json(REFORM_SYS, obs, Reformulation, provider=p)
     a = state.get("audio")
     systems = sorted({s for s in ref.systems if s in SYSTEMS}
                      | {l.system for l in state.get("lights") or []}
@@ -82,7 +84,7 @@ def diagnostic_node(state: DiagState) -> dict:
 
     ev_txt = "\n\n".join(f"[{e.id}] ({e.source})\n{e.text}" for e in evidence) \
         or "(no evidence retrieved)"
-    hyps = ask_json(HYP_SYS, f"OBSERVATIONS\n{obs}\n\nEVIDENCE\n{ev_txt}", HypothesisList).hypotheses
+    hyps = ask_json(HYP_SYS, f"OBSERVATIONS\n{obs}\n\nEVIDENCE\n{ev_txt}", HypothesisList, provider=p).hypotheses
 
     # --- full OBDex records for the mentioned DTC codes (single DTC knowledge source):
     # the small structural decoder stays, the service record replaces the bare family labels

@@ -196,9 +196,11 @@ export function dtc(code: string): Promise<DtcRecord> {
     }));
 }
 
-// llama-swap local model. "qwen3.5-9b-thinking" (alias qwen9b-think) is a text model —
-// it cannot take image inputs (no --mmproj on its llama.cpp server), so attachments are
-// classified by the perception models (AST audio / YOLO vision) and passed to the LLM as text.
+// llama-swap local model. "qwen3.5-9b-thinking" IS vision-capable (its start script loads
+// --mmproj) and can serve as the local VLM; the small local VLM "minicpm-v-4.7-1b"
+// (openbmb/MiniCPM-V-4.7-1B, GGUF + mmproj) is registered too (U-06). The VLM stays an
+// optional cross-check over the fast YOLO detector, so image inputs are normally classified
+// by the perception models (AST audio / YOLO vision) and passed to the LLM as text.
 export interface AudioLabel {
   ok: boolean;
   label: string;

@@ -35,6 +35,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command
 
 from car_diag import graph as graph_mod
+from car_diag import providers
 from car_diag.agents.intake import AUDIO_EXT, IMG_EXT
 from car_diag.config import settings
 from car_diag.models import manager
@@ -143,12 +144,27 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
     async def run(text: str = Form(""), vehicle_text: str = Form(""),
                   dtc_codes: list[str] = Form([]), audio_context: str = Form(None),
                   measurements: str = Form(None), language: str = Form("en"),
+                  llm_model: str = Form(None), llm_base_url: str = Form(None),
+                  llm_api_key: str = Form(None),
                   vlm_model: str = Form(None), vlm_base_url: str = Form(None),
                   vlm_api_key: str = Form(None),
                   image: UploadFile = File(None), audio: UploadFile = File(None)):
-        """One multipart diagnosis request -> the SSE stream (PRD B: single upload endpoint)."""
+        """One multipart diagnosis request -> the SSE stream (PRD B: single upload endpoint).
+        Per-run model overrides (llm_*/vlm_*) are validated against the allow-list: unknown
+        model -> 400 with the allowed list, never a silent fallback (U-06)."""
         run_id = uuid.uuid4().hex[:16]
-        overrides = {k: v for k, v in (("vlm_model", vlm_model), ("vlm_base_url", vlm_base_url),
+        if llm_model or vlm_model:
+            al = providers.allowlist()
+            try:
+                if llm_model:
+                    providers.validate_override("llm", llm_model, al)
+                if vlm_model:
+                    providers.validate_override("vlm", vlm_model, al)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+        overrides = {k: v for k, v in (("llm_model", llm_model), ("llm_base_url", llm_base_url),
+                                       ("llm_api_key", llm_api_key),
+                                       ("vlm_model", vlm_model), ("vlm_base_url", vlm_base_url),
                                        ("vlm_api_key", vlm_api_key)) if v}
         state: DiagState = {
             "symptoms": text or None,
@@ -220,6 +236,32 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
         if not p.is_file():
             raise HTTPException(status_code=404, detail="no such report")
         return FileResponse(p, media_type="application/pdf", filename=f"{rid}.pdf")
+
+    @app.get("/diag/models")
+    def list_models():
+        """The UI picker's source of truth: per role, the configured allow-list (env
+        provider + the local model server's models) and the current default (persisted if
+        set, else the env provider). Api keys never leave the backend."""
+        al = providers.allowlist()
+        defaults = providers.read_defaults()
+        return {role: {"default": defaults.get(role, entries[0].model)
+                       if defaults.get(role) in {e.model for e in entries} else entries[0].model,
+                       "allowed": [{"model": e.model, "capabilities": list(e.capabilities),
+                                    "source": e.source} for e in entries]}
+                for role, entries in al.items()}
+
+    @app.post("/diag/models/default")
+    def set_model_default(payload: dict):
+        """Persist a role's default (backend-owned file): new runs use it, a per-run
+        override still wins for that run only. Unknown model/role -> 400 with the list."""
+        role = str(payload.get("role", ""))
+        model = str(payload.get("model", ""))
+        try:
+            providers.validate_override(role, model)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        providers.write_default(role, model)
+        return {"ok": True, "role": role, "default": model}
 
     @app.get("/diag/health")
     def health():

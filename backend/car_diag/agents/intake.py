@@ -6,6 +6,7 @@ from langgraph.types import interrupt
 
 from ..knowledge import DTC_RE
 from ..llm import ask_json
+from ..providers import run_provider
 from ..state import DiagState, Vehicle
 
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".opus"}
@@ -35,7 +36,7 @@ def intake_node(state: DiagState) -> dict:
 
     # ---- vehicle extraction
     text = " ".join(t for t in (s.get("vehicle_text"), s.get("symptoms")) if t)
-    vehicle = ask_json(SYSTEM, text, Vehicle) if text.strip() else Vehicle()
+    vehicle = ask_json(SYSTEM, text, Vehicle, provider=run_provider(state, "llm")) if text.strip() else Vehicle()
 
     # ---- what is missing?
     has_signal = any([s.get("image_path"), s.get("audio_path"), s.get("symptoms"), dtcs])
