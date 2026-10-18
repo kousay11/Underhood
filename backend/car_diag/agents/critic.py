@@ -3,16 +3,17 @@
 Two layers:
   a) LiquidAI d1-3B (decision model, no text generation): calibrated yes/no "is this claim supported
      by its cited passages?" for every hypothesis + an urgency triage over the observations.
+     The judge is obtained from the model manager's critic handle (in-process d1 adapter, lexical
+     fallback when d1 is unavailable) — the agent never loads or releases models itself (U-04).
   b) Hard rules in plain Python that d1 can only make stricter, never weaker:
        - red light            => urgency "stop" (stop driving)
        - unsupported claim    => flagged, confidence capped
        - low confidence       => diagnosis marked "uncertain"
 """
 import json
-import re
-from functools import lru_cache
 
 from ..config import settings
+from ..models import manager
 from ..state import DiagState
 from .diagnostic import observations
 
@@ -20,36 +21,10 @@ URGENCY_ORDER = ["monitor", "soon", "stop"]
 ALWAYS_STOP_LIGHTS = {"Oil", "Overheat", "Brake", "Charge"}  # stop even if photographed as amber
 
 
-class D1Judge:
-    def __init__(self, name: str, device: str = "auto"):
-        import torch
-        from transformers import AutoModel
-        if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
-        dtype = torch.float32 if device == "cpu" else torch.bfloat16
-        self.model = AutoModel.from_pretrained(name, trust_remote_code=True, dtype=dtype).to(device).eval()
-
-    def batch(self, requests):
-        """requests: [(state, {name: question})] -> list of answer dicts."""
-        return [r["answers"] for r in self.model.system_one_batch(requests)]
-
-
-@lru_cache
 def _judge():
-    try:
-        return D1Judge(settings.critic_model, settings.critic_device)
-    except Exception as e:                      # keeps the pipeline usable on machines without it
-        print(f"[critic] d1 unavailable ({e}); using lexical fallback")
-        return None
-
-
-def _lexical_support(claim: str, passages: list[str]) -> float:
-    """Fallback: share of the claim's content words found in the cited passages."""
-    words = {w for w in re.findall(r"[a-zA-Z]{4,}", claim.lower())}
-    if not words or not passages:
-        return 0.0
-    ev = " ".join(passages).lower()
-    return sum(w in ev for w in words) / len(words)
+    """The critic handle from the model manager: ready d1 judge, or the lexical fallback.
+    (Eviction policy for the VLM ⊕ critic pair lives in the manager, in one place.)"""
+    return manager.get("critic")
 
 
 SUPPORT_Q = {"type": "noul",
@@ -69,7 +44,8 @@ def critic_node(state: DiagState) -> dict:
     obs = observations(state)
     flags, judge = [], _judge()
 
-    # ---- a) d1 decisions (one packed batch: one support question per hypothesis + urgency)
+    # ---- a) d1 decisions (one packed batch: one support question per hypothesis + urgency).
+    # The handle speaks .batch() whether it is the d1 judge or the lexical fallback.
     reqs = []
     for h in hyps:
         st = {"observations": obs, "claimed_cause": h.cause, "rationale": h.rationale,
@@ -77,15 +53,10 @@ def critic_node(state: DiagState) -> dict:
         reqs.append((json.dumps(st, ensure_ascii=False), {"supported": SUPPORT_Q}))
     reqs.append((obs, {"urgency": URGENCY_Q}))
 
-    if judge:
-        answers = judge.batch(reqs)
-        support = [a["supported"]["noul"] for a in answers[:-1]]
-        urg_ans = answers[-1]["urgency"]
-        urgency, urg_p = urg_ans["choice"], urg_ans.get("probabilities", {})
-    else:
-        support = [_lexical_support(h.cause + " " + h.rationale, [ev[i].text for i in h.source_ids if i in ev])
-                   for h in hyps]
-        urgency, urg_p = "soon", {}
+    answers = judge.batch(reqs)
+    support = [a["supported"]["noul"] for a in answers[:-1]]
+    urg_ans = answers[-1]["urgency"]
+    urgency, urg_p = urg_ans["choice"], urg_ans.get("probabilities", {})
 
     # ---- b) hard rules
     for h, p in zip(hyps, support):
@@ -123,4 +94,4 @@ def critic_node(state: DiagState) -> dict:
                        f"{len(hyps[0].source_ids)} source(s). Still to be confirmed by a mechanic.")
 
     return {"hypotheses": hyps, "urgency": urgency, "safety_flags": flags, "uncertainty": uncertainty,
-            "trace": [f"critic[{'d1' if judge else 'lexical'}]: urgency={urgency}, flags={len(flags)}"]}
+            "trace": [f"critic[{judge.kind}]: urgency={urgency}, flags={len(flags)}"]}

@@ -1,5 +1,6 @@
 """Domain constants: class lists of your two models, default colours, DTC families."""
 import re
+from typing import Literal
 
 # ---- Vision (order = YOLO class ids of round-4 training, names = OUR list)
 YOLO_CLASSES = ['Anti Lock Braking System', 'Braking System Issue', 'Charging System Issue', 'Check Engine',
@@ -10,7 +11,7 @@ YOLO_SHORT = ["ABS", "Brake", "Charge", "CheckEng", "ESP", "Overheat", "Oil", "T
 
 # colour the symbol has on most cars (used when the crop colour can't be measured)
 # + system tag (shapes the search queries and the report — not a vector filter)
-LIGHT_INFO = {
+LIGHT_INFO: dict[str, tuple[Literal["red", "amber"], str]] = {
     "ABS":      ("amber", "brakes"),
     "Brake":    ("red",   "brakes"),
     "Charge":   ("red",   "electrical"),

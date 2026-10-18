@@ -1,23 +1,23 @@
-"""Warning-light detection: your YOLO11 round-4 weights (default) or a VLM few-shot prompt."""
+"""Warning-light detection: your YOLO11 round-4 weights (default) or a VLM few-shot prompt.
+
+The models come from the model manager's handles (yolo / vlm) — no model construction
+here (U-04)."""
 import base64
 import json
-from functools import lru_cache
 
 import numpy as np
 from PIL import Image
 
 from ..config import settings
 from ..knowledge import LIGHT_INFO, YOLO_CLASSES, YOLO_SHORT
+from ..models import manager
 from ..state import WarningLight
 
 
-@lru_cache
-def _yolo():
-    from ultralytics import YOLO
-    return YOLO(settings.yolo_weights)
+from typing import Literal
 
 
-def measure_colour(img: Image.Image, box) -> str:
+def measure_colour(img: Image.Image, box) -> Literal["red", "amber", "unknown"]:
     """Dominant lit colour inside the box: red vs amber, from bright saturated pixels (HSV)."""
     x1, y1, x2, y2 = map(int, box)
     crop = np.asarray(img.crop((x1, y1, x2, y2)).convert("HSV")).reshape(-1, 3).astype(int)
@@ -37,7 +37,7 @@ def measure_colour(img: Image.Image, box) -> str:
 
 def detect_yolo(image_path: str) -> list[WarningLight]:
     img = Image.open(image_path).convert("RGB")
-    r = _yolo().predict(image_path, imgsz=settings.yolo_imgsz, conf=settings.yolo_conf, verbose=False)[0]
+    r = manager.get("yolo").predict(image_path, imgsz=settings.yolo_imgsz, conf=settings.yolo_conf, verbose=False)[0]
     best: dict[str, WarningLight] = {}
     for cls, conf, box in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
         short = YOLO_SHORT[int(cls)]
@@ -63,11 +63,9 @@ Return JSON: {{"lights":[{{"code":...,"colour":"red|amber","confidence":0..1}}]}
 
 def detect_vlm(image_path: str) -> list[WarningLight]:
     from langchain_core.messages import HumanMessage
-    from langchain_openai import ChatOpenAI
     from ..llm import _extract_json
 
-    vlm = ChatOpenAI(base_url=settings.vlm_base_url, api_key=settings.llm_api_key,
-                     model=settings.vlm_model, temperature=0)
+    vlm = manager.get("vlm")   # external adapter: HTTP to the configured OpenAI-compatible provider
     b64 = base64.b64encode(open(image_path, "rb").read()).decode()
     msg = HumanMessage(content=[
         {"type": "text", "text": VLM_PROMPT.format(codes=", ".join(YOLO_SHORT))},

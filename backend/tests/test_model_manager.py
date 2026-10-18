@@ -164,8 +164,8 @@ def _fake_torch(cuda_available, mps_available=False):
         def is_available():
             return mps_available
 
-    m.cuda = _Cuda
-    m.backends = types.SimpleNamespace(mps=_Mps)
+    m.cuda = _Cuda  # type: ignore[reportAttributeAccessIssue]  # dynamic duck-typed fake (cf. retrieval/tests/test_device.py)
+    m.backends = types.SimpleNamespace(mps=_Mps)  # type: ignore[reportAttributeAccessIssue]
     return m
 
 

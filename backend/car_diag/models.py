@@ -27,6 +27,8 @@ import threading
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import SecretStr
+
 from .config import settings
 
 
@@ -143,7 +145,7 @@ class ExternalVLMAdapter(Adapter):
 
     def load(self) -> ModelHandle:
         from langchain_openai import ChatOpenAI
-        return ModelHandle(ChatOpenAI(base_url=settings.vlm_base_url, api_key=settings.llm_api_key,
+        return ModelHandle(ChatOpenAI(base_url=settings.vlm_base_url, api_key=SecretStr(settings.llm_api_key),
                                       model=settings.vlm_model, temperature=0),
                            heavy=False, device=None)
 
