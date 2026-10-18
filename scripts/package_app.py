@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]          # repo root
 EXCLUDE_DIRS = {".venv", "node_modules", "runs", "__pycache__", ".expo", ".pytest_cache", "dist", "web-build",
-                "android", "ios", ".git", "outputs", ".playwright-mcp", ".ruff_cache"}
+                "android", "ios", ".git", "outputs", ".playwright-mcp", ".ruff_cache", ".claude"}
 # copyrighted corpus + live database + raw training data travel separately (see knowledge/HANDOFF.md)
 EXCLUDE_TOP = {"knowledge", "qdrant/storage", "qdrant/snapshots", "training/audio/data"}
 EXCLUDE_FILES = {".env", ".env.local"}
