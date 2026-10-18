@@ -5,8 +5,11 @@ Two layers:
      by its cited passages?" for every hypothesis + an urgency triage over the observations.
      The judge is obtained from the model manager's critic handle (in-process d1 adapter, lexical
      fallback when d1 is unavailable) — the agent never loads or releases models itself (U-04).
-  b) Hard rules in plain Python that d1 can only make stricter, never weaker:
-       - red light            => urgency "stop" (stop driving)
+  b) Hard rules that d1 can only make stricter, never weaker:
+       - corpus light rules   => per-light urgency floor from the retrieval service's /light
+                                 (knowledge/warning_light_rules.json, single knowledge source for
+                                 light semantics); offline red/critical hard rule when the service
+                                 is unreachable
        - unsupported claim    => flagged, confidence capped
        - low confidence       => diagnosis marked "uncertain"
 """
@@ -14,11 +17,24 @@ import json
 
 from ..config import settings
 from ..models import manager
+from ..retrieval import light as light_lookup
 from ..state import DiagState
 from .diagnostic import observations
 
 URGENCY_ORDER = ["monitor", "soon", "stop"]
-ALWAYS_STOP_LIGHTS = {"Oil", "Overheat", "Brake", "Charge"}  # stop even if photographed as amber
+ALWAYS_STOP_LIGHTS = {"Oil", "Overheat", "Brake", "Charge"}  # offline floor: stop even if amber
+CORPUS_URGENCY = {"info": "monitor", "soon": "soon", "stop": "stop"}  # /light scale -> critic scale
+
+
+def _sev(u: str) -> int:
+    """Severity rank in URGENCY_ORDER (higher = more urgent); unknown -> 0."""
+    return URGENCY_ORDER.index(u) if u in URGENCY_ORDER else 0
+
+
+def _rule_sev(rule) -> int:
+    """Severity of one /light rule entry (a corpus light rule or colour rule); unknown -> 0."""
+    u = (rule or {}).get("urgency")
+    return _sev(CORPUS_URGENCY.get(u, "monitor") if isinstance(u, str) else "monitor")
 
 
 SUPPORT_Q = {"type": "noul",
@@ -63,11 +79,35 @@ def critic_node(state: DiagState) -> dict:
             flags.append(f"Unsupported claim (no matching source): '{h.cause}'")
     hyps.sort(key=lambda h: -h.confidence)
 
-    red = [l for l in state.get("lights") or [] if l.colour == "red" or l.code in ALWAYS_STOP_LIGHTS]
-    if red:
-        urgency = "stop"
-        flags.append("RED/critical warning light lit (" + ", ".join(l.name for l in red) +
-                     ") => STOP DRIVING, switch off the engine as soon as it is safe.")
+    # ---- light urgency floor: the corpus rules via the retrieval service's /light (single
+    # knowledge source for light semantics) set the floor; when the service is unreachable
+    # the offline hard rule applies (red or a critical light -> stop), so safety never
+    # depends on the service. The floor only ever escalates urgency.
+    lights = state.get("lights") or []
+    err, floor, light_stop = [], "monitor", []
+    try:
+        for l in lights:
+            r = light_lookup(name=l.name, colour=None if l.colour == "unknown" else l.colour)
+            sev = max(_rule_sev(r.get("light")), _rule_sev(r.get("colour_rule")))
+            if sev > _sev(floor):
+                floor = URGENCY_ORDER[sev]
+            if sev == _sev("stop"):
+                light_stop.append((l, r.get("light") or {}))
+    except Exception as e:
+        err.append(f"light rules unavailable: {e}")
+        red = [l for l in lights if l.colour == "red" or l.code in ALWAYS_STOP_LIGHTS]
+        if red:
+            floor = "stop"
+            flags.append("RED/critical warning light lit (" + ", ".join(l.name for l in red) +
+                         ") => STOP DRIVING, switch off the engine as soon as it is safe.")
+    else:
+        for l, rule in light_stop:
+            why = rule.get("why")
+            flags.append(f"CRITICAL warning light: {l.name} ({l.colour})"
+                         + (f" - {why}" if why else "")
+                         + " => STOP DRIVING, switch off the engine as soon as it is safe.")
+    if _sev(floor) > _sev(urgency):
+        urgency = floor
     if urg_p.get("stop", 0) >= 0.35 and urgency != "stop":          # calibrated prob: err on the safe side
         urgency = "soon" if urgency == "monitor" else urgency
 
@@ -90,4 +130,6 @@ def critic_node(state: DiagState) -> dict:
                        f"{len(hyps[0].source_ids)} source(s). Still to be confirmed by a mechanic.")
 
     return {"hypotheses": hyps, "urgency": urgency, "safety_flags": flags, "uncertainty": uncertainty,
-            "trace": [f"critic[{judge.kind}]: urgency={urgency}, flags={len(flags)}"]}
+            "errors": err,
+            "trace": [f"critic[{judge.kind}]: urgency={urgency}, flags={len(flags)}"
+                      + (f", light_floor={floor}" if lights else "")]}

@@ -130,7 +130,7 @@ def test_concurrent_get_loads_once(rig, fakes):
     assert fakes["critic"].loads == 1
 
 
-def _fake_torch(cuda_available, mps_available=False):
+def _fake_torch(cuda_available, mps_available=False, free_mb=None, fail_mem_info=False):
     m = types.ModuleType("torch")
 
     class _Cuda:
@@ -141,6 +141,12 @@ def _fake_torch(cuda_available, mps_available=False):
         @staticmethod
         def empty_cache():
             pass
+
+        @staticmethod
+        def mem_get_info():
+            if fail_mem_info:
+                raise RuntimeError("no CUDA runtime")
+            return (free_mb or 0) * 1_000_000, 32 * 1_000_000 * 1_000_000
 
     class _Mps:
         @staticmethod
@@ -166,3 +172,43 @@ def test_pick_backend_device_auto_falls_back_without_gpu(monkeypatch):
 def test_pick_backend_device_auto_prefers_gpu(monkeypatch):
     monkeypatch.setitem(sys.modules, "torch", _fake_torch(True))
     assert models.pick_backend_device("auto") == "cuda"
+
+
+def test_pick_backend_device_skips_occupied_gpu(monkeypatch):
+    """The GPU can be 'available' yet VRAM-occupied (a local LLM server holding 30/32 GB):
+    auto must not pick cuda when less than min_free_mb is free, or the load OOMs (the
+    retrieval service's pick_device makes the same check, GA_MIN_FREE_MB)."""
+    monkeypatch.setitem(sys.modules, "torch", _fake_torch(True, free_mb=61))
+    assert models.pick_backend_device("auto", min_free_mb=3000) == "cpu"
+
+
+def test_pick_backend_device_uses_gpu_when_vram_free(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch", _fake_torch(True, free_mb=8000))
+    assert models.pick_backend_device("auto", min_free_mb=3000) == "cuda"
+
+
+def test_pick_backend_device_mem_query_failure_falls_back(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch", _fake_torch(True, fail_mem_info=True))
+    assert models.pick_backend_device("auto", min_free_mb=3000) == "cpu"
+
+
+def test_critic_adapter_uses_configured_min_free(monkeypatch):
+    """The critic adapter applies the backend's min-free-VRAM policy (settings-driven)."""
+    import types as _types
+
+    import car_diag.models as models
+
+    monkeypatch.setitem(sys.modules, "torch", _fake_torch(True, free_mb=100))
+    loaded = {}
+
+    class FakeD1:
+        def __init__(self, name, device):
+            loaded["device"] = device
+            self.device = device
+
+    monkeypatch.setattr(models, "D1Judge", FakeD1)
+    monkeypatch.setattr(models, "settings", _types.SimpleNamespace(critic_model="fake-d1",
+                                                                  critic_device="auto",
+                                                                  min_free_mb=3000))
+    h = models.CriticAdapter().load()
+    assert h.device == "cpu" and loaded["device"] == "cpu"   # 100 MiB free < 3000 -> no doomed cuda load

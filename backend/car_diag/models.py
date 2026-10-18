@@ -22,10 +22,11 @@ Process boundary = residency boundary: the retrieval service keeps its embedder 
 reranker in its own process; nothing in the diagnostic package may import them
 (locked by tests/test_no_inprocess_retrieval.py).
 """
+import json
 import re
 import threading
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import SecretStr
 
@@ -40,8 +41,9 @@ class ModelHandle:
     device: str | None = None
 
 
-class Adapter:
-    """Loads and releases one model behind a manager handle."""
+class Adapter(Protocol):
+    """Loads and releases one model behind a manager handle. Structural protocol: the
+    real adapters subclass it (for the default no-op unload), test fakes just duck-type it."""
     name: str
 
     def load(self) -> ModelHandle: ...
@@ -50,19 +52,36 @@ class Adapter:
         pass
 
 
-def pick_backend_device(requested: str | None = None) -> str:
-    """The manager's device policy for the backend process: an explicit request wins,
-    else cuda > mps > cpu. (The retrieval service has its own pick_device with a free-VRAM
-    check — different policy, different process; the distinct names keep that honest.)"""
+def _mps_or_cpu() -> str:
+    try:
+        import torch
+        mps = getattr(torch.backends, "mps", None)
+        if mps is not None and mps.is_available():
+            return "mps"
+    except Exception:
+        pass
+    return "cpu"
+
+
+def pick_backend_device(requested: str | None = None, min_free_mb: int = 0) -> str:
+    """The backend process' device policy: an explicit request wins; auto picks cuda only
+    when the GPU is available AND at least min_free_mb of VRAM is free (the GPU can be
+    'available' yet VRAM-occupied by a local LLM server — the retrieval service makes the
+    same check, GA_MIN_FREE_MB), else mps, else cpu. (Distinct from the retrieval
+    service's pick_device: different process, different model family.)"""
     if requested and requested != "auto":
         return requested
-    import torch
-    if torch.cuda.is_available():
-        return "cuda"
-    mps = getattr(torch.backends, "mps", None)
-    if mps is not None and mps.is_available():
-        return "mps"
-    return "cpu"
+    try:
+        import torch
+        if torch.cuda.is_available():
+            if min_free_mb > 0:
+                free_mb, _total_mb = torch.cuda.mem_get_info()
+                if free_mb / 1_000_000 < min_free_mb:
+                    return _mps_or_cpu()
+            return "cuda"
+        return _mps_or_cpu()
+    except Exception:
+        return "cpu"
 
 
 def clear_cuda() -> None:
@@ -174,13 +193,20 @@ def _lexical_support(claim: str, passages: list[str]) -> float:
 
 
 class LexicalJudge:
-    """The critic's fallback when d1 is unavailable: the same .batch() contract, no weights."""
+    """The critic's fallback when d1 is unavailable: the same .batch() contract, no weights.
+    Request contexts arrive as JSON strings (the d1 system_one_batch format), so the task
+    is discriminated by the question map, not the context type."""
     kind = "lexical"
 
     def batch(self, requests):
         answers = []
-        for st, _q in requests:
-            if isinstance(st, dict):
+        for st, q in requests:
+            if "supported" in q:
+                if isinstance(st, str):
+                    try:
+                        st = json.loads(st)
+                    except (ValueError, TypeError):
+                        st = {}            # unparsable context -> no support (claim gets flagged + capped: stricter, never weaker)
                 sup = _lexical_support(st.get("claimed_cause", "") + " " + st.get("rationale", ""),
                                        st.get("evidence") or [])
                 answers.append({"supported": {"noul": sup}})
@@ -194,7 +220,8 @@ class CriticAdapter(Adapter):
 
     def load(self) -> ModelHandle:
         try:
-            judge = D1Judge(settings.critic_model, pick_backend_device(settings.critic_device))
+            judge = D1Judge(settings.critic_model, pick_backend_device(settings.critic_device,
+                                                                       settings.min_free_mb))
             return ModelHandle(judge, heavy=True, device=judge.device)
         except Exception as e:                      # keeps the pipeline usable on machines without it
             print(f"[critic] d1 unavailable ({e}); using lexical fallback")
@@ -208,7 +235,7 @@ class AudioAdapter(Adapter):
         from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
         fe = AutoFeatureExtractor.from_pretrained(settings.audio_model_dir)
         model = AutoModelForAudioClassification.from_pretrained(settings.audio_model_dir).eval()
-        dev = pick_backend_device(None)
+        dev = pick_backend_device(None, settings.min_free_mb)
         return ModelHandle((fe, model.to(dev), dev), heavy=False, device=dev)
 
 

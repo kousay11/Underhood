@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from PIL import Image
 
 from car_diag.models import ModelManager
-from car_diag.state import Evidence, Hypothesis, Vehicle, WarningLight
+from car_diag.state import DiagState, Evidence, Hypothesis, Vehicle, WarningLight
 from conftest import HandleAdapter
 
 
@@ -24,7 +24,7 @@ class FakeJudge:
                [{"urgency": {"choice": "soon", "probabilities": {"stop": 0.9}}}]
 
 
-def _critic_state():
+def _critic_state() -> DiagState:
     return {
         "vehicle": Vehicle(make="Peugeot", model="208", year=2019),
         "lights": [WarningLight(code="Oil", name="Low Engine Oil Warning Light", colour="red",
@@ -36,20 +36,34 @@ def _critic_state():
     }
 
 
+def patch_critic(monkeypatch, judge):
+    """Manager with a fake judge + the /light seam pinned to the corpus' red-oil rule
+    (the tests must not reach the live retrieval service)."""
+    import car_diag.agents.critic as critic_mod
+
+    adapter = HandleAdapter("critic", judge, heavy=True)
+    m = ModelManager({"critic": adapter})
+    monkeypatch.setattr(critic_mod, "manager", m)
+    monkeypatch.setattr(critic_mod, "light_lookup",
+                        lambda name=None, colour=None: {"light": {"id": "oil_pressure",
+                                                                  "urgency": "stop",
+                                                                  "why": "Loss of lubrication."},
+                                                        "colour_rule": {"urgency": "stop"}})
+    return m, adapter
+
+
 def test_critic_node_uses_the_manager_handle(monkeypatch):
     import car_diag.agents.critic as critic_mod
 
     judge = FakeJudge()
-    m = ModelManager({"critic": HandleAdapter("critic", judge, heavy=True)})
-    monkeypatch.setattr(critic_mod, "manager", m)
+    patch_critic(monkeypatch, judge)
 
     out = critic_mod.critic_node(_critic_state())
 
     assert len(judge.requests) == 1                          # the node never builds a judge itself
-    assert m._adapters["critic"].loads == 1
     assert out["hypotheses"][0].support_score == 0.9
     assert out["hypotheses"][0].supported is True
-    assert out["urgency"] == "stop"                          # red light hard rule still wins
+    assert out["urgency"] == "stop"                          # red light rule still wins
     assert any("critic[d1]" in t for t in out["trace"])
 
 
@@ -57,15 +71,16 @@ def test_critic_node_second_run_does_not_reload(monkeypatch):
     import car_diag.agents.critic as critic_mod
 
     judge = FakeJudge()
-    m = ModelManager({"critic": HandleAdapter("critic", judge, heavy=True)})
-    monkeypatch.setattr(critic_mod, "manager", m)
+    _, adapter = patch_critic(monkeypatch, judge)
 
     critic_mod.critic_node(_critic_state())
     critic_mod.critic_node(_critic_state())
-    assert m._adapters["critic"].loads == 1                  # the handle is cached in the manager
+    assert adapter.loads == 1                            # the handle is cached in the manager
 
 
 def test_critic_adapter_falls_back_to_lexical_without_weights(monkeypatch):
+    import json
+
     import car_diag.models as models
 
     def boom(name, device):
@@ -75,10 +90,12 @@ def test_critic_adapter_falls_back_to_lexical_without_weights(monkeypatch):
     h = models.CriticAdapter().load()
     assert h.heavy is False and h.obj.kind == "lexical"
 
-    answers = h.obj.batch([(
-        {"claimed_cause": "low oil", "rationale": "huile", "evidence": ["niveau d'huile bas"]},
-        {"supported": {}},
-    ), ("observations text", {"urgency": {}})])
+    # the critic node's real packed request format: JSON-string context + question map
+    # (regression: the fallback once branched on the context being a dict and answered
+    # every support question with an urgency answer)
+    st = {"claimed_cause": "low oil", "rationale": "huile", "evidence": ["niveau d'huile bas"]}
+    answers = h.obj.batch([(json.dumps(st), {"supported": {}}),
+                           ("observations text", {"urgency": {}})])
     assert answers[0]["supported"]["noul"] == 1.0            # "huile" (only >=4-letter word) is present
     assert answers[1]["urgency"]["choice"] == "soon"
 
@@ -105,14 +122,15 @@ def test_detect_yolo_uses_the_manager_handle(tmp_path, monkeypatch):
     img = tmp_path / "dash.jpg"
     Image.new("RGB", (220, 220), (200, 30, 30)).save(img)    # solid red -> measured colour "red"
 
-    m = ModelManager({"yolo": HandleAdapter("yolo", FakeYolo())})
+    adapter = HandleAdapter("yolo", FakeYolo())
+    m = ModelManager({"yolo": adapter})
     monkeypatch.setattr(vision, "manager", m)
 
     lights = vision.detect_yolo(str(img))
     assert len(lights) == 1
     assert lights[0].code == "Oil" and lights[0].colour == "red"
     assert lights[0].confidence == 0.9
-    assert m._adapters["yolo"].loads == 1
+    assert adapter.loads == 1
 
 
 class FakeChat:
@@ -126,12 +144,13 @@ def test_detect_vlm_uses_the_manager_handle(tmp_path, monkeypatch):
     img = tmp_path / "dash.jpg"
     Image.new("RGB", (10, 10), (0, 0, 0)).save(img)
 
-    m = ModelManager({"vlm": HandleAdapter("vlm", FakeChat(), heavy=False)})
+    adapter = HandleAdapter("vlm", FakeChat(), heavy=False)
+    m = ModelManager({"vlm": adapter})
     monkeypatch.setattr(vision, "manager", m)
 
     lights = vision.detect_vlm(str(img))
     assert lights[0].code == "Oil" and lights[0].colour == "red"
-    assert m._adapters["vlm"].loads == 1
+    assert adapter.loads == 1
 
 
 # ------------------------------------------------------------------ the lock
