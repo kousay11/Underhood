@@ -2,12 +2,15 @@
 __pycache__/
 *.pyc
 .ruff_cache/
+.pytest_cache/
 .venv/
 training/.venv/
 
 # local secrets + generated state — never commit
 backend/.env
-backend/model_defaults.json
+backend/.env.local
+backend/runs/
+backend/*.log
 retrieval/state/
 outputs/
 .pi/
@@ -19,12 +22,16 @@ qdrant/snapshots/
 models/
 # 181M raw audio dataset
 training/audio/data/
-web/node_modules/
-web/dist/
 
-# Handoff (old UI) — garage app
+# mobile app (Expo)
 mobile/node_modules/
-garage/runs/
-garage/.env
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+
+# tool residue
 .playwright-mcp
-.pytest_cache
+qa_*.png
+retrieval/.env
+.claude/
+npm_ci.log

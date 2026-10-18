@@ -1,126 +1,114 @@
-# UnderHood (ex Garage Augmenté)
+# UnderHood — AI car pre-diagnosis ("See the story behind the symptoms.")
 
-One RAG, one brain, sane GPU: a multi-agent diagnostic engine (LangGraph) over the
-owner's-manual knowledge base, with a thin streaming web UI.
+_Formerly Garage Augmenté (the Python package keeps the name `garage_agent`)._
+
+A mobile app (React Native / Expo, phone + web) pre-diagnoses car faults from a **dashboard photo**, a
+**10-second engine recording**, the driver's **description** (French or English), the **vehicle** and optional
+**OBD-II codes**. A LangGraph multi-agent backend answers with a plain message for the driver (urgency
+**stop / soon / monitor**) and a grounded work order (JSON + PDF) for the mechanic, citing the pages of the car's own
+owner's manual.
 
 ```
-intake ──┬── vision (YOLO11 best.pt | VLM few-shot) ──┐
-         └── audio  (AST car-audio-v3-best)          ───┴── diagnostic (RAG, Qdrant) ── critic (d1-3B + hard rules) ── writer (JSON → PDF)
+mobile app (Expo :8081) ──HTTP──▶ backend (FastAPI + LangGraph :8000)
+                                    1 Intake / Router ─▶ 2a Vision (YOLO11s) ┐ parallel
+                                                     └─▶ 2b Audio  (AST)     ┘
+                                    3 Diagnostic (RAG) ──HTTP──▶ retrieval service (:8010) ──▶ Qdrant (:6333)
+                                    4 Critic / Safety  ──▶ LiquidAI d1 (hosted liquid/d1 | decision server :8020 | off)
+                                    5 Writer ─▶ driver message + work order JSON + PDF
+                                  chat LLM for 1, 3, 5: any OpenAI-compatible endpoint (hosted, or a local server)
 ```
-
-| Agent | File | What it does |
-|---|---|---|
-| 1 Intake / Router | `backend/car_diag/agents/intake.py` | validates inputs, pulls DTCs out of text, LLM extracts make/model/year/mileage, **pauses with `interrupt()`** for blocking missing info, fans out |
-| 2a Vision | `backend/car_diag/perception/vision.py` | YOLO weights at `models/best.pt`; colour measured in HSV per box (red vs amber), class default as fallback. `VISION_BACKEND=vlm` switches to a few-shot VLM prompt |
-| 2b Audio | `backend/car_diag/perception/audio.py` | fine-tuned AST at `models/car-audio-v3-best`; clips >10 s scored in 10 s windows and averaged; label + confidence + top-3 |
-| 3 Diagnostic | `backend/car_diag/agents/diagnostic.py` | query reformulation → retrieval-service search filtered by vehicle (filters relaxed if too few hits) → cross-encoder rerank → ranked hypotheses citing `S1..Sn`; invented citations dropped |
-| 4 Critic / Safety | `backend/car_diag/agents/critic.py` | **LiquidAI d1-3B** decision model (calibrated P(yes) per cited claim) + urgency triage, then hard Python rules that can only make things stricter: red light ⇒ STOP, unsourced claim ⇒ flagged + confidence capped, low confidence ⇒ "UNCERTAIN" |
-| 5 Writer | `backend/car_diag/agents/writer.py` | client-facing summary (LLM rephrases only verified facts) + mechanic work order → `outputs/*.json` + `*.pdf` (uncertainty + "pre-diagnosis, not a repair decision" always included) |
 
 ## Layout
 
 ```
-backend/    THE BRAIN — car_diag package (graph, agents, perception, llm, config) + .env
-web/        THE FACE — React UI (vite dev server, :5173)
-retrieval/  THE RETRIEVAL SYSTEM — embed_api service, retrieval pipeline, ingest, evaluate
-knowledge/  THE KNOWLEDGE — corpus (units_*.jsonl.gz), vehicle catalog, glossary, OBDex,
-            light rules, Kia light icons, KB docs + provenance
-qdrant/     THE LIVE DATABASE — docker-compose.yml + storage/ + snapshots/ (bind-mounted)
-models/     THE WEIGHTS the code loads — best.pt (YOLO), car-audio-v3-best (AST)
-training/   HOW THE MODELS WERE MADE — audio/ + vision/ training records, training/.venv
-assets/     UNDERHOOD BRANDING — logos, backgrounds, design screens (source of truth for the UI)
-docs/       WHAT IT MEANS — PRD, project report, ADRs, origin/ (design spec)
-.venv/      THE single product venv: backend + web + retrieval (uv)
+backend/    THE BRAIN — garage_agent package (LangGraph graph, agents, perception, critic, PDF), FastAPI on :8000,
+            decision_server.py (d1-3B, optional :8020), tests/, run scripts. The ONLY backend of the app.
+mobile/     THE FACE — Expo app (web + Android/iOS), the ONLY user interface.
+retrieval/  THE RETRIEVAL SYSTEM — embed_api service (:8010): hybrid dense + BM25 search over Qdrant, vehicle filter,
+            re-ranking, /dtc (OBDex) and /light lookups; ingestion + evaluation scripts; tests/.
+knowledge/  THE KNOWLEDGE (gitignored) — corpus units_*.jsonl.gz, vehicle catalogue, glossary, OBDex, light rules,
+            provenance. Copy it from the handoff; the service reads it at query time (catalogue, OBDex, rules).
+qdrant/     THE DATABASE — docker-compose.yml (+ storage/ and snapshots/ on the machine that hosts it, gitignored).
+models/     THE WEIGHTS (gitignored) — best.pt (YOLO11s round 4, 10 warning lights), car-audio-v3-best/ (AST).
+training/   HOW THE MODELS WERE MADE — audio/ and vision/ training notebooks (+ .py exports), own venv.
+assets/     UNDERHOOD BRANDING — logos, backgrounds, design screens.
+scripts/    package_app.py — zips the repo for another PC (refuses if a file looks like an API key).
+docs/ issues/   PRD, ADRs, retrieval campaign record, ticket history; docs/handoff/ = the app's handoff notes.
 ```
 
-## Services and run order
+## The three servers (+ the database)
 
-Start from the **repo root** (model paths are CWD-relative: `models/best.pt`,
-`models/car-audio-v3-best`). The web app is path-independent (the vite proxy talks by
-port, not by file path).
+| # | Service | Port | Start (from its folder) | Holds in memory |
+|---|---|---|---|---|
+| 0 | Qdrant | 6333 | `docker compose -f qdrant/docker-compose.yml up -d` — or use a remote one (e.g. over Tailscale) | `manuals_structure` (101,417 points) |
+| 1 | Retrieval | 8010 | `retrieval/run-retrieval.sh` (Windows: `run-retrieval.ps1`) | bge-m3 embedder (~2.3 GB fp16 / CPU RAM) + bge-reranker-v2-m3 (~1.1 GB) |
+| 2 | Backend | 8000 | `backend/run-agent.sh` (Windows: `run-agent.ps1`) | YOLO11s (< 0.1 GB) + AST (~0.35 GB), loaded on first use |
+| 3 | Mobile app | 8081 | `cd mobile && npx expo start --web --port 8081` | — |
+| (opt.) | Decision server | 8020 | `backend/run-decision.sh` — only for `DECISION_BACKEND=http` | d1-3B (~7 GB bf16 GPU, or ~13 GB RAM fp32 on CPU) |
+| ext. | Chat LLM | — | hosted (OpenRouter…) or a local OpenAI-compatible server (llama-swap, Ollama, vLLM) | its own process |
 
-| # | Service | Port | Start |
-|---|---|---|---|
-| 1 | Qdrant | 6333 (REST) / 6334 (gRPC) | `docker compose -f qdrant/docker-compose.yml up -d` |
-| 2 | Retrieval (embed_api) | 8010 | `PYTHONPATH=retrieval .venv/bin/python -m uvicorn embed_api:app --host 0.0.0.0 --port 8010` |
-| 3 | Backend (diagnostic graph) | 8011 | `PYTHONPATH=backend .venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8011` (repo root) — `backend/server.py`: FastAPI SSE stream of the graph (`/diag/run`, `/diag/resume`, `/diag/reports/{id}.pdf`, `/diag/health`) + model providers (`/diag/models`, `/diag/models/default`) |
-| 4 | Web UI | 5173 | `cd web && npm install && npm run dev` |
-| 5 | Model server (llama-swap) | 8080 | the existing OpenAI-compatible LLM/VLM server (external; not managed by this repo) |
+**Start order:** Qdrant → retrieval → (decision server) → backend → mobile app.
+**The retrieval service must be up** before diagnosing: without it the diagnostic agent gets no manual pages (the
+backend still runs — warning-light rules and fault-code records have local fallbacks — but the answer loses its
+manual evidence).
+`curl http://localhost:8010/health` and `curl http://localhost:8000/api/health` (the latter also reports the LLM,
+the decision model, YOLO, AST and which models are resident).
 
-Retrieval service env: `QDRANT_URL` (default `http://localhost:6333`),
-`GA_COLLECTION` (default `manuals_structure` — the one live collection),
-`GA_EMBED_MODEL` (default `bge-m3` — **must stay `bge-m3`**, ingestion used it),
-`GA_RERANKER` (`bge-m3` | `mini` | `none`), `GA_DATA_DIR` (default `knowledge/`).
-Health: `curl http://localhost:8010/health`.
+**Each process owns its own models** (the process boundary is the GPU residency boundary — ADR-0001): the backend
+never loads an embedder or a re-ranker, and the decision model runs in its own server.
 
-Backend env: `backend/.env` (copy `backend/.env.example`; LLM/VLM endpoints,
-`YOLO_WEIGHTS=models/best.pt`, `AUDIO_MODEL_DIR=models/car-audio-v3-best`, critic
-settings, `LOW_CONF`, `SUPPORT_MIN`, `AUDIO_MIN_CONF`, `YOLO_CONF`).
+### GPU sharing (device policy)
 
-**Model providers (U-06):** the `llm` and `vlm` roles are OpenAI-compatible
-`(base_url, api_key, model, capabilities)`. `GET /diag/models` serves the UI picker's
-allow-list (the env-configured provider + the models the local model server currently
-serves, via `LOCAL_MODELS_URL`; `VISION_MODELS` marks the ids that carry a vision
-projection) and the current per-role default; `POST /diag/models/default {role, model}`
-persists the default (backend-owned `model_defaults.json`). Per-run overrides
-(`llm_model`/`vlm_model` + optional `*_base_url`/`*_api_key` form fields on `/diag/run`)
-are validated against the allow-list — unknown model → 400 with the allowed list, never
-a silent fallback — and apply to **every LLM call of that run** (no mixed generations
-mid-run). The defaults point at actually-served local models (no dead port, no unserved
-name). Local VLMs registered in llama-swap: `qwen3.5-9b-thinking` (vision-capable — its
-start script loads `--mmproj`) and `minicpm-v-4.7-1b` (openbmb/MiniCPM-V-4.7-1B GGUF +
-mmproj, `~/scripts/start_minicpmv47-1b.sh`, ~3 GB VRAM).
+A GPU can be "available" yet full (a local LLM server, the retrieval service…). Every model therefore takes the GPU
+only when enough VRAM is free, else falls back to CPU instead of running out of memory; an explicit device wins.
 
-The backend's in-process models (critic d1, AST, YOLO) run **on CPU by default**
-(`CRITIC_DEVICE` / `BACKEND_DEVICE`): the GPU is shared with the local LLM stack
-(llama-swap/ninfer) and the backend must not squat its VRAM. `=auto` opts in with a
-min-free-VRAM check; `cuda`/`mps` are explicit. For a zero-VRAM footprint (torch
-leaves a ~0.5 GiB CUDA context when the GPU is visible), start it with
-`CUDA_VISIBLE_DEVICES=""`.
-
-The Qdrant storage is a **bind-mounted repo dir** (`qdrant/storage`), not an external
-docker volume — it moves with the tree. Exactly one collection is live:
-`manuals_structure` (the A/B competitor `manuals_recursive` was dropped 2026-10-17 —
-see `docs/manuals-collection-ab-decision.md`).
-
-## Python venvs (two, uv-managed)
-
-| Venv | Contents | Recreate |
+| Process | Setting | Default |
 |---|---|---|
-| `.venv/` (root, product) | backend + web + retrieval: langgraph, torch+ultralytics, sentence-transformers, qdrant-client, reportlab, fastapi | `uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt` |
-| `training/.venv/` | training-only (notebook env; includes TensorFlow) | `uv venv training/.venv && uv pip install --python training/.venv/bin/python -r training/requirements.txt` |
+| retrieval | `GA_DEVICE` (`cuda`/`cpu`, empty = auto), `GA_MIN_FREE_MB` | auto, 3000 MB |
+| backend (YOLO, AST) | `BACKEND_DEVICE` (`auto`/`cpu`/`cuda`/`cuda:1`/`mps`), `PERCEPTION_MIN_FREE_MB`, `YOLO_DEVICE` | auto, 1024 MB |
+| backend, `DECISION_BACKEND=local` | `DECISION_DEVICE`, `DECISION_MIN_FREE_MB` | auto, 8192 MB |
+| decision server | `--device`, `DECISION_MIN_FREE_MB` | auto, 8192 MB |
 
-Venvs are recreated from the frozen dependency sets, never moved (baked shebangs).
+## Configuration
 
-## Before → after topology
+- **Backend:** `backend/.env.example` documents every setting. Put machine-specific values (API keys, endpoints) in
+  `backend/.env.local` (gitignored, read first) or `backend/.env`. Typical hosted setup:
+  `LLM_BASE_URL=https://openrouter.ai/api/v1`, `LLM_MODEL=inclusionai/ling-3.1-flash`, `LLM_API_KEY=…`,
+  `DECISION_BACKEND=openrouter`, `DECISION_MODEL=liquid/d1`. Fully local: a local LLM server +
+  `DECISION_BACKEND=http` with the decision server, or `off` (hard safety rules only).
+- **Retrieval:** `retrieval/.env.example` → `retrieval/.env` (gitignored): `QDRANT_URL`, `GA_COLLECTION`,
+  `GA_RERANKER` (`none` on a CPU-only machine), `GA_DEVICE`.
+- **Mobile app:** the backend address is `http://<host of the app>:8000` by default (a phone on the same Wi-Fi works
+  with no setup); it can be changed in the app's Settings, with the optional `X-API-Key` (`APP_API_KEY`). If the PC
+  has several network adapters: `REACT_NATIVE_PACKAGER_HOSTNAME=<LAN IP>` before `npx expo start`.
 
-| | Before | After |
-|---|---|---|
-| Retrieval service :8010 | embedder + reranker resident, unlocked lazy init | unchanged models; lock + startup warm-up (U-02/E4) |
-| Perception service :8011 | YOLO + AST resident (separate process) | **removed**; perception runs in the backend |
-| Backend service :8011 | — | graph engine + perception + model manager: YOLO + AST resident (small); critic d1 lazy in-process (the only heavy resident); VLM external |
-| Model server :8080 | llama-swap (LLM/VLM serving) | unchanged; gains optional MiniCPM-V registration (U-06) |
-| Qdrant :6333 | 2 collections | 1 collection (A/B dropped, operator decision 2026-10-17); storage + compose in `qdrant/` |
-| Python venvs | 3 (root 8.3 GB training + product 676 MB + retrieval 4.7 GB) | **2** (root `.venv/` product + `training/.venv/`) |
-| Web UI :5173 | orchestrates the pipeline in the browser | thin client, UnderHood design (`assets/`): wizard, stream, render, model picker |
-| CLI | `run.py` | **removed** |
+## Python environment
 
-VRAM budget (after, worst case with the critic resident): model server ~10–12 GB
-(9B-class) + retrieval ~2.5 GB (embedder + reranker, fp16) + backend ~7 GB
-(d1-3B bf16 + AST + YOLO). An in-process VLM is never part of the budget in v1.
+One product venv at the repo root serves the backend and the retrieval service:
 
-## Where to tune
+```
+uv venv .venv && uv pip install -r requirements.txt     # requirements.txt = backend/ + retrieval/ requirements
+```
 
-- `backend/car_diag/knowledge.py`: light → default colour/system, audio label → system, DTC families.
-- `ALWAYS_STOP_LIGHTS` in `backend/car_diag/agents/critic.py`: lights that force STOP even if photographed amber.
-- `backend/.env`: `LOW_CONF`, `SUPPORT_MIN`, `AUDIO_MIN_CONF`, `YOLO_CONF`, retrieval `RETRIEVAL_URL` / `RETRIEVAL_LIMIT`.
+(Install the CUDA build of torch first on an NVIDIA machine.) The scripts use `$PYTHON` if set, else `../.venv`.
+Training has its own venv: `training/requirements.txt`.
 
-## Docs
+## Tests
 
-- `docs/PRD-garage-augmente-consolidation.md` — the consolidation PRD (source of the layout above)
-- `docs/ADR-0001-one-retrieval-system.md` — one retrieval system; the process boundary is the GPU residency boundary
-- `docs/ADR-0002-graph-only-diagnostic-engine.md` — the agent graph is the only diagnostic engine; the UI is a thin streaming client
-- `docs/manuals-collection-ab-decision.md` — A/B collection decision + point counts
-- `docs/project_report.html` — the pre-restructure project report (dated snapshot; old paths inside are historical)
-- `docs/origin/prompt.txt` — the original intake→writer design spec
-- `knowledge/HANDOFF.md` — knowledge-base setup/operations doc (with a restructure note)
+```
+cd backend   && python -m pytest -q      # 33 tests, offline: no LLM, no retrieval, no decision model
+cd retrieval && python -m pytest tests -q   # 20 tests, no GPU / Qdrant: tokenizer, 32-bit ids, chunk budget, device
+```
+
+## Retrieval index — keep code and collection in step
+
+The BM25 token ids are 32-bit (`retrieval.py::tid`) since the U-02 re-ingestion (see
+`docs/u02-retrieval-campaign.md`). The live `manuals_structure` collection was rebuilt with that code; re-ingest with
+`retrieval/ingest_qdrant.py` whenever the tokenizer changes, or index and queries silently disagree.
+
+## History
+
+The repo briefly carried a second backend (`car_diag` + an SSE service) and a web UI built for it. Both were removed:
+the mobile app and `garage_agent` are the product; their useful parts were ported (VRAM-aware device policy in the
+backend and the decision server, model residency in `/api/health`, the retrieval fixes and tests). The removed code
+remains in the git history (`main` before the `handoff-base` branch).
