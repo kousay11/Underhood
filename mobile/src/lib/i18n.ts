@@ -2,8 +2,8 @@
 import type { UiLanguage } from './types';
 
 const fr = {
-  appName: 'Garage Augmenté',
-  tagline: 'Pré-diagnostic automobile par IA',
+  appName: 'UnderHood',
+  tagline: 'Voyez l’histoire derrière les symptômes',
   // welcome / roles
   welcome: 'Bienvenue',
   welcomeSub: 'Pré-diagnostic automobile par IA, vérifié avec 2 019 manuels constructeur.',
@@ -206,7 +206,7 @@ const fr = {
   cited: 'cité',
   system: 'Système',
   repair: 'Réparation estimée',
-  preparedBy: 'Préparé par Garage Augmenté',
+  preparedBy: 'Préparé par UnderHood',
   noParts: 'Aucune pièce probable identifiée',
   openManual: 'Ouvrir le manuel',
   services: 'État des services',
@@ -235,8 +235,8 @@ const fr = {
 type Dict = typeof fr;
 
 const en: Dict = {
-  appName: 'Garage Augmenté',
-  tagline: 'AI car pre-diagnosis',
+  appName: 'UnderHood',
+  tagline: 'See the story behind the symptoms',
   welcome: 'Welcome',
   welcomeSub: 'AI car pre-diagnosis, checked against 2,019 manufacturer manuals.',
   whoAreYou: 'Who are you?',
@@ -429,7 +429,7 @@ const en: Dict = {
   cited: 'cited',
   system: 'System',
   repair: 'Estimated repair',
-  preparedBy: 'Prepared by Garage Augmenté',
+  preparedBy: 'Prepared by UnderHood',
   noParts: 'No likely part identified',
   openManual: 'Open the manual',
   services: 'Service status',

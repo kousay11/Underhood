@@ -1,0 +1,20 @@
+{
+  "about": "Maps the 10 classes of the YOLO11s dashboard model (best_R4.pt, round 4) to the light ids of warning_light_rules.json. 'usual_colour' is used when the colour cannot be read from the photo. 'master_warning' has no entry in warning_light_rules.json, so its rule is defined here.",
+  "classes": {
+    "Anti Lock Braking System": {"index": 0, "light_id": "abs", "short": "ABS", "name_fr": "Témoin ABS (antiblocage des roues)", "name_en": "ABS warning light", "usual_colour": "amber"},
+    "Braking System Issue": {"index": 1, "light_id": "brake_system", "short": "Brake", "name_fr": "Témoin de freinage", "name_en": "Brake system warning light", "usual_colour": "red"},
+    "Charging System Issue": {"index": 2, "light_id": "charging_battery", "short": "Charge", "name_fr": "Témoin de charge de la batterie", "name_en": "Battery / charging warning light", "usual_colour": "red"},
+    "Check Engine": {"index": 3, "light_id": "engine_check", "short": "CheckEng", "name_fr": "Témoin de défaillance moteur", "name_en": "Check engine light", "usual_colour": "amber"},
+    "Electronic Stability Problem -ESP-": {"index": 4, "light_id": "stability_control", "short": "ESP", "name_fr": "Témoin ESP (contrôle de stabilité)", "name_en": "ESP / stability control light", "usual_colour": "amber"},
+    "Engine Overheating Warning Light": {"index": 5, "light_id": "coolant_temperature", "short": "Overheat", "name_fr": "Témoin de température du liquide de refroidissement", "name_en": "Engine overheating warning light", "usual_colour": "red"},
+    "Low Engine Oil Warning Light": {"index": 6, "light_id": "oil_pressure", "short": "Oil", "name_fr": "Témoin de pression d'huile moteur", "name_en": "Oil pressure warning light", "usual_colour": "red"},
+    "Low Tire Pressure Warning Light": {"index": 7, "light_id": "tyre_pressure", "short": "Tire", "name_fr": "Témoin de pression des pneus", "name_en": "Tyre pressure warning light", "usual_colour": "amber"},
+    "Master warning light": {"index": 8, "light_id": "master_warning", "short": "Master", "name_fr": "Témoin d'alerte général", "name_en": "Master warning light", "usual_colour": "red"},
+    "SRS-Airbag": {"index": 9, "light_id": "airbag", "short": "Airbag", "name_fr": "Témoin airbag", "name_en": "Airbag (SRS) warning light", "usual_colour": "red"}
+  },
+  "extra_lights": [
+    {"id": "master_warning", "names": ["alerte général", "master warning", "service", "triangle"], "keywords": ["alerte", "master", "triangle"], "usual_colour": "red_or_amber", "urgency": "soon",
+     "why": "A general alert: read the message on the instrument display; red means stop.", "why_fr": "Alerte générale : lire le message affiché au combiné ; en rouge, il faut s'arrêter.",
+     "checks": ["message on the instrument display", "read fault codes"], "checks_fr": ["message affiché au combiné", "lire les codes défaut"]}
+  ]
+}

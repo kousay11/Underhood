@@ -56,8 +56,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
             <MaterialCommunityIcons name="car-cog" size={54} color={colors.text} />
           </Animated.View>
         </View>
-        <Animated.Text entering={FadeInDown.delay(700).duration(500)} style={styles.name}>Garage Augmenté</Animated.Text>
-        <Animated.Text entering={FadeInDown.delay(900).duration(500)} style={styles.tag}>PRÉ-DIAGNOSTIC · IA</Animated.Text>
+        <Animated.Text entering={FadeInDown.delay(700).duration(500)} style={styles.name}>UnderHood</Animated.Text>
+        <Animated.Text entering={FadeInDown.delay(900).duration(500)} style={styles.tag}>SEE THE STORY BEHIND THE SYMPTOMS</Animated.Text>
       </View>
     </Animated.View>
   );
@@ -66,5 +66,5 @@ export function Intro({ onDone }: { onDone: () => void }) {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
   name: { fontFamily: fonts.display, fontSize: 30, color: colors.text, letterSpacing: -0.5, marginTop: 10 },
-  tag: { fontFamily: fonts.mono, fontSize: 12, color: colors.cyan, letterSpacing: 4 },
+  tag: { fontFamily: fonts.mono, fontSize: 11, color: colors.cyan, letterSpacing: 1.6, textAlign: 'center', paddingHorizontal: 24 },
 });

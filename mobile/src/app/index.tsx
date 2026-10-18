@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -85,11 +86,11 @@ export default function Home() {
         <View style={styles.header}>
           <View style={styles.brand}>
             <View style={styles.logo}>
-              <MaterialCommunityIcons name="car-cog" size={22} color={colors.cyan} />
+              <Image source={require('../../assets/underhood_emblem.png')} style={{ width: 30, height: 30 }} contentFit="contain" />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.brandName} numberOfLines={1}>{t.appName}</Text>
-              <Text style={type.tiny} numberOfLines={1}>{t.tagline.toUpperCase()}</Text>
+              <Text style={[type.tiny, styles.tagline]} numberOfLines={2}>{t.tagline}</Text>
             </View>
           </View>
           <View style={styles.actions}>
@@ -153,6 +154,7 @@ const styles = StyleSheet.create({
   logo: { flexShrink: 0, width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
           borderColor: 'rgba(61,224,255,0.45)', backgroundColor: 'rgba(61,224,255,0.1)', boxShadow: '0 0 18px rgba(61,224,255,0.35)' },
   brandName: { fontFamily: fonts.display, fontSize: 17, color: colors.text },
+  tagline: { fontSize: 10.5, lineHeight: 13, letterSpacing: 0.2 },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.04)',
           borderWidth: 1, borderColor: colors.hairline },
