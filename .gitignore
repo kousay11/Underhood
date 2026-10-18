@@ -26,3 +26,5 @@ web/dist/
 mobile/node_modules/
 garage/runs/
 garage/.env
+.playwright-mcp
+.pytest_cache
