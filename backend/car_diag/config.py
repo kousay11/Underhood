@@ -35,8 +35,8 @@ class Settings:
 
     # --- Backend GPU residency: min free VRAM (MiB) before auto picks cuda (the GPU can be
     # "available" yet VRAM-occupied by the local LLM server — same check as the retrieval
-    # service's GA_MIN_FREE_MB)
-    min_free_mb: int = int(os.getenv("BACKEND_MIN_FREE_MB", "3000"))
+    # service's GA_MIN_FREE_MB). Sized for d1-3B bf16 (~6 GB weights + activations).
+    min_free_mb: int = int(os.getenv("BACKEND_MIN_FREE_MB", "8192"))
 
     # --- Retrieval (handoff retrieval service; ADR-0001: the only retrieval seam)
     retrieval_url: str = os.getenv("RETRIEVAL_URL", "http://localhost:8010")

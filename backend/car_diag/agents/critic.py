@@ -79,33 +79,34 @@ def critic_node(state: DiagState) -> dict:
             flags.append(f"Unsupported claim (no matching source): '{h.cause}'")
     hyps.sort(key=lambda h: -h.confidence)
 
-    # ---- light urgency floor: the corpus rules via the retrieval service's /light (single
-    # knowledge source for light semantics) set the floor; when the service is unreachable
-    # the offline hard rule applies (red or a critical light -> stop), so safety never
-    # depends on the service. The floor only ever escalates urgency.
+    # ---- light urgency floor (escalation only, never relaxes):
+    # 1) the offline hard rule ALWAYS applies — safety never depends on the service:
+    #    a red light or a critical light -> stop.
+    # 2) the corpus light rules via the retrieval service's /light (single knowledge
+    #    source for light semantics, knowledge/warning_light_rules.json) can only raise
+    #    the floor further; CRITICAL flags carry the corpus 'why'. (Some YOLO names match
+    #    no corpus alias — e.g. "Braking System Issue" vs the "brake" alias — which is
+    #    why the offline floor is unconditional and not replaced by the corpus.)
     lights = state.get("lights") or []
-    err, floor, light_stop = [], "monitor", []
+    err, floor = [], "monitor"
+    red = [l for l in lights if l.colour == "red" or l.code in ALWAYS_STOP_LIGHTS]
+    if red:
+        floor = "stop"
+        flags.append("RED/critical warning light lit (" + ", ".join(l.name for l in red) +
+                     ") => STOP DRIVING, switch off the engine as soon as it is safe.")
     try:
         for l in lights:
             r = light_lookup(name=l.name, colour=None if l.colour == "unknown" else l.colour)
             sev = max(_rule_sev(r.get("light")), _rule_sev(r.get("colour_rule")))
             if sev > _sev(floor):
                 floor = URGENCY_ORDER[sev]
-            if sev == _sev("stop"):
-                light_stop.append((l, r.get("light") or {}))
+            if sev == _sev("stop") and not (l.colour == "red" or l.code in ALWAYS_STOP_LIGHTS):
+                why = (r.get("light") or {}).get("why")
+                flags.append(f"CRITICAL warning light: {l.name} ({l.colour})"
+                             + (f" - {why}" if why else "")
+                             + " => STOP DRIVING, switch off the engine as soon as it is safe.")
     except Exception as e:
-        err.append(f"light rules unavailable: {e}")
-        red = [l for l in lights if l.colour == "red" or l.code in ALWAYS_STOP_LIGHTS]
-        if red:
-            floor = "stop"
-            flags.append("RED/critical warning light lit (" + ", ".join(l.name for l in red) +
-                         ") => STOP DRIVING, switch off the engine as soon as it is safe.")
-    else:
-        for l, rule in light_stop:
-            why = rule.get("why")
-            flags.append(f"CRITICAL warning light: {l.name} ({l.colour})"
-                         + (f" - {why}" if why else "")
-                         + " => STOP DRIVING, switch off the engine as soon as it is safe.")
+        err.append(f"light rules unavailable: {e}")      # the offline floor above already applies
     if _sev(floor) > _sev(urgency):
         urgency = floor
     if urg_p.get("stop", 0) >= 0.35 and urgency != "stop":          # calibrated prob: err on the safe side

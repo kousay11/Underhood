@@ -204,7 +204,8 @@ class LexicalJudge:
             if "supported" in q:
                 if isinstance(st, str):
                     try:
-                        st = json.loads(st)
+                        parsed = json.loads(st)
+                        st = parsed if isinstance(parsed, dict) else {}
                     except (ValueError, TypeError):
                         st = {}            # unparsable context -> no support (claim gets flagged + capped: stricter, never weaker)
                 sup = _lexical_support(st.get("claimed_cause", "") + " " + st.get("rationale", ""),

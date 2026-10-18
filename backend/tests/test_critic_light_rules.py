@@ -67,14 +67,61 @@ def test_corpus_rule_escalates_urgency(monkeypatch):
 def test_corpus_light_rule_stops(monkeypatch):
     import car_diag.agents.critic as critic_mod
 
-    patch(monkeypatch, light_resp={"light": {"id": "oil_pressure", "urgency": "stop",
-                                             "why": "Loss of lubrication destroys the engine within minutes."},
+    # a light OUTSIDE the offline set: the corpus stop rule is what forces "stop",
+    # and its 'why' lands in the CRITICAL flag
+    patch(monkeypatch, light_resp={"light": {"id": "mystery_fault", "urgency": "stop",
+                                             "why": "Critical fault, stop the engine."},
                                    "colour_rule": {"urgency": "soon"}})
-    out = critic_mod.critic_node(_state([_light("Oil", "Low Engine Oil Warning Light", "amber",
-                                                system="lubrication")]))
+    out = critic_mod.critic_node(_state([_light("Master", "Master warning light", "amber",
+                                                system="general")]))
     assert out["urgency"] == "stop"                     # light rule outranks the colour rule
-    assert any("Low Engine Oil" in f and "CRITICAL" in f and "lubrication" in f
+    assert any("Master warning light" in f and "CRITICAL" in f and "stop the engine" in f
                for f in out["safety_flags"])            # the corpus 'why' lands in the flags
+
+
+def test_offline_critical_floor_beats_corpus_soon(monkeypatch):
+    """Regression (real corpus answer for an amber Brake): "Braking System Issue" matches no
+    corpus light alias, so /light only offers the amber colour rule ("soon"). The offline
+    ALWAYS_STOP rule must still force stop — escalation only, never relaxed by the corpus."""
+    import car_diag.agents.critic as critic_mod
+
+    calls = []
+    patch(monkeypatch, light_resp={"colour_rule": {"urgency": "soon"}}, calls=calls)
+    out = critic_mod.critic_node(_state([_light("Brake", "Braking System Issue", "amber",
+                                                system="brakes")]))
+    assert out["urgency"] == "stop"
+    assert any("RED/critical" in f and "Braking System Issue" in f for f in out["safety_flags"])
+    assert calls == [("Braking System Issue", "amber")]
+
+
+def test_light_call_failure_keeps_processed_flags(monkeypatch):
+    """A /light failure mid-loop must not drop the CRITICAL flags of already-processed lights."""
+    import car_diag.agents.critic as critic_mod
+
+    seq = iter([
+        {"light": {"urgency": "stop", "why": "first light is critical"},
+         "colour_rule": {"urgency": "soon"}},
+        RuntimeError("service went away"),
+    ])
+
+    def flaky(name=None, colour=None):
+        r = next(seq)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    m = ModelManager({"critic": HandleAdapter("critic", FakeJudge(), heavy=True)})
+    monkeypatch.setattr(critic_mod, "manager", m)
+    monkeypatch.setattr(critic_mod, "light_lookup", flaky)
+
+    out = critic_mod.critic_node(_state([
+        _light("Master", "Mystery light A", "amber", system="general"),
+        _light("Master", "Mystery light B", "amber", system="general"),
+    ]))
+    assert out["urgency"] == "stop"                          # the first light's stop floor is kept
+    assert any("Mystery light A" in f for f in out["safety_flags"])
+    assert not any("Mystery light B" in f for f in out["safety_flags"])
+    assert any("light rules unavailable" in e for e in out["errors"])
 
 
 def test_colour_rule_alone_escalates(monkeypatch):
