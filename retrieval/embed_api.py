@@ -12,12 +12,17 @@ POST /search      full pipeline: glossary expansion (+ LLM rewrites) -> DTC look
 GET  /dtc/{code}                          OBDex record (causes, symptoms, related codes, repair estimate)
 GET  /light?name=...&colour=...           urgency rule for a warning light (for the Critic / Safety Agent)
 POST /embed   {"texts": ["..."]}          query embeddings (dense)
-GET  /health
+GET  /health    liveness + which heavy models are currently resident
 Environment: QDRANT_URL (or QDRANT_PATH for an embedded local folder), GA_COLLECTION, GA_EMBED_MODEL,
              GA_RERANKER (bge-m3 | mini | none), GA_DEVICE (cuda | cpu — default: cuda when the
              GPU has >= GA_MIN_FREE_MB (3000) of free VRAM, else CPU fallback), GA_MIN_FREE_MB.
+The models warm up at startup under a lock (double-checked init): the first real request pays
+no load cost and concurrent first-requests cannot double-load (PRD E4).
 """
+import asyncio
 import os
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -25,22 +30,43 @@ from pydantic import BaseModel
 from rag_common import COLLECTION, DEFAULT_MODEL, QDRANT_URL, Embedder
 from retrieval import Reranker, Retriever, lookup_dtc, lookup_light
 
-app = FastAPI(title="Garage Augmenté manuals search (modular RAG)")
-_state = {}
+# Lazy shared state, double-checked under a module lock: concurrent first-requests (or a
+# startup warm-up racing one) cannot load the embedder/reranker twice (~2.5 GB per copy).
+_state: dict = {}
+_state_lock = threading.Lock()
+
+
+def _build_state() -> dict:
+    from qdrant_client import QdrantClient
+    path = os.environ.get("QDRANT_PATH")
+    client = QdrantClient(path=path) if path else QdrantClient(url=QDRANT_URL)
+    device = os.environ.get("GA_DEVICE")  # None -> auto: cuda if enough free VRAM, else cpu
+    emb = Embedder(os.environ.get("GA_EMBED_MODEL", DEFAULT_MODEL), device=device)
+    profile = os.environ.get("GA_RERANKER", "bge-m3")
+    reranker = None if profile == "none" else Reranker(profile, device=device)
+    return {"retriever": Retriever(client, emb, reranker), "reranker": profile}
 
 
 def state():
     if not _state:
-        from qdrant_client import QdrantClient
-        path = os.environ.get("QDRANT_PATH")
-        client = QdrantClient(path=path) if path else QdrantClient(url=QDRANT_URL)
-        device = os.environ.get("GA_DEVICE")  # None -> auto: cuda if enough free VRAM, else cpu
-        emb = Embedder(os.environ.get("GA_EMBED_MODEL", DEFAULT_MODEL), device=device)
-        profile = os.environ.get("GA_RERANKER", "bge-m3")
-        reranker = None if profile == "none" else Reranker(profile, device=device)
-        _state["retriever"] = Retriever(client, emb, reranker)
-        _state["reranker"] = profile
+        with _state_lock:
+            if not _state:
+                _state.update(_build_state())
     return _state
+
+
+def _warmup():
+    """Load the models at service start, not at the first request (PRD E4)."""
+    state()
+
+
+@asynccontextmanager
+async def _lifespan(app):
+    await asyncio.get_running_loop().run_in_executor(None, _warmup)
+    yield
+
+
+app = FastAPI(title="Garage Augmenté manuals search (modular RAG)", lifespan=_lifespan)
 
 
 class SearchIn(BaseModel):
@@ -65,7 +91,11 @@ class EmbedIn(BaseModel):
 def health():
     s = state()
     e = s["retriever"].emb
-    return {"ok": True, "model": e.cfg["name"], "device": e.device, "reranker": s["reranker"], "collection": COLLECTION}
+    resident = [f"embedder {e.cfg['name']} ({e.device})"]
+    if s["reranker"] != "none":
+        resident.append(f"reranker {s['reranker']} ({e.device})")
+    return {"ok": True, "model": e.cfg["name"], "device": e.device, "reranker": s["reranker"],
+            "collection": COLLECTION, "resident": resident}
 
 
 @app.post("/embed")
