@@ -1,0 +1,29 @@
+{
+  "about": "Meaning of the 9 labels of the fine-tuned AST engine-sound classifier (car diagnostics dataset). 'context' is the recording situation the label belongs to; a label that does not match the context the user chose is flagged. Review with a mechanic.",
+  "labels": {
+    "bad_ignition": {"normal": false, "context": "startup", "system": "ignition", "light_ids": ["engine_check"], "urgency": "soon",
+      "fr": "Allumage défaillant : démarrage difficile ou ratés (bougies, bobines).", "en": "Ignition fault: hard start or misfires (spark plugs, coils).",
+      "checks_fr": ["bougies d'allumage", "bobines d'allumage", "lire les codes défaut (P030x)"], "checks_en": ["spark plugs", "ignition coils", "read fault codes (P030x)"]},
+    "dead_battery": {"normal": false, "context": "startup", "system": "battery / charging", "light_ids": ["charging_battery"], "urgency": "soon",
+      "fr": "Batterie faible : le démarreur tourne lentement ou cliquette.", "en": "Weak battery: the starter cranks slowly or clicks.",
+      "checks_fr": ["tension batterie moteur arrêté (12,4 à 12,7 V)", "état des bornes", "charge alternateur moteur tournant (13,8 à 14,7 V)"], "checks_en": ["battery voltage engine off (12.4 to 12.7 V)", "battery terminals", "alternator output engine running (13.8 to 14.7 V)"]},
+    "low_oil": {"normal": false, "context": "idle", "system": "lubrication", "light_ids": ["oil_pressure"], "urgency": "soon",
+      "fr": "Cliquetis typique d'un manque d'huile : vérifier le niveau avant de rouler.", "en": "Ticking typical of low oil: check the level before driving.",
+      "checks_fr": ["niveau d'huile", "pression d'huile", "fuites d'huile"], "checks_en": ["oil level", "oil pressure", "oil leaks"]},
+    "normal_engine_idle": {"normal": true, "context": "idle", "system": "engine", "light_ids": [], "urgency": "monitor",
+      "fr": "Bruit de ralenti normal.", "en": "Normal idle sound.", "checks_fr": [], "checks_en": []},
+    "normal_engine_startup": {"normal": true, "context": "startup", "system": "engine", "light_ids": [], "urgency": "monitor",
+      "fr": "Démarrage normal.", "en": "Normal start-up sound.", "checks_fr": [], "checks_en": []},
+    "normal_brakes": {"normal": true, "context": "braking", "system": "brakes", "light_ids": [], "urgency": "monitor",
+      "fr": "Bruit de freinage normal.", "en": "Normal braking sound.", "checks_fr": [], "checks_en": []},
+    "power_steering": {"normal": false, "context": "idle", "system": "steering", "light_ids": ["power_steering"], "urgency": "soon",
+      "fr": "Gémissement de la direction assistée (niveau de liquide, pompe).", "en": "Power steering whine (fluid level, pump).",
+      "checks_fr": ["niveau du liquide de direction", "courroie de pompe", "pompe de direction assistée"], "checks_en": ["power steering fluid level", "pump belt", "power steering pump"]},
+    "serpentine_belt": {"normal": false, "context": "idle", "system": "accessory drive", "light_ids": ["charging_battery"], "urgency": "soon",
+      "fr": "Courroie d'accessoires usée ou qui patine (sifflement).", "en": "Worn or slipping accessory (serpentine) belt (squeal).",
+      "checks_fr": ["état et tension de la courroie", "galets tendeurs", "alternateur"], "checks_en": ["belt condition and tension", "tensioner pulleys", "alternator"]},
+    "worn_out_brakes": {"normal": false, "context": "braking", "system": "brakes", "light_ids": ["brake_system"], "urgency": "soon",
+      "fr": "Plaquettes de frein usées (crissement au freinage).", "en": "Worn brake pads (squeal when braking).",
+      "checks_fr": ["épaisseur des plaquettes", "état des disques", "niveau du liquide de frein"], "checks_en": ["brake pad thickness", "disc condition", "brake fluid level"]}
+  }
+}

@@ -1,0 +1,20 @@
+# Agent backend (Python 3.11 - 3.14). GPU: install torch from https://download.pytorch.org/whl/cu124 first.
+torch>=2.5
+torchvision>=0.20
+ultralytics>=8.3            # YOLO11 vision model (best_R4.pt)
+transformers>=5.14          # AST audio classifier; d1-3B decision model (decision_server.py)
+langgraph>=1.0
+langchain-core>=1.0
+langchain-openai>=1.0       # OpenAI-compatible client for local LLM servers
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+httpx>=0.27
+pydantic>=2.7
+fpdf2>=2.8                  # work-order PDF
+pillow>=10.1
+numpy>=1.26
+av>=12                      # decodes phone recordings (m4a / aac / webm / 3gp)
+soundfile>=0.12
+matplotlib>=3.8             # ships the DejaVu font used in the PDF (also an ultralytics dependency)
+pytest>=8

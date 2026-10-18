@@ -6,44 +6,40 @@
 :root {
   --radius: 0.85rem;
 
-  /* UnderHood: deep navy-black, cyan + violet glow (design screens, assets/) */
-  --background: oklch(0.13 0.02 265);
-  --foreground: oklch(0.95 0.01 260);
+  /* Warm workshop dark — deep charcoal with a faint warm cast, not pure black */
+  --background: oklch(0.17 0.012 60);
+  --foreground: oklch(0.96 0.006 75);
 
-  --card: oklch(0.185 0.03 268);
-  --card-foreground: oklch(0.95 0.01 260);
-  --popover: oklch(0.17 0.03 268);
-  --popover-foreground: oklch(0.95 0.01 260);
+  --card: oklch(0.225 0.014 62);
+  --card-foreground: oklch(0.96 0.006 75);
+  --popover: oklch(0.2 0.014 60);
+  --popover-foreground: oklch(0.96 0.006 75);
 
-  /* Cyan — the primary accent */
-  --primary: oklch(0.82 0.13 195);
-  --primary-foreground: oklch(0.15 0.03 260);
+  /* Amber — the workshop accent */
+  --primary: oklch(0.79 0.155 72);
+  --primary-foreground: oklch(0.22 0.05 60);
 
-  --secondary: oklch(0.26 0.04 270);
-  --secondary-foreground: oklch(0.92 0.015 260);
+  --secondary: oklch(0.28 0.02 70);
+  --secondary-foreground: oklch(0.92 0.012 75);
 
-  --muted: oklch(0.24 0.035 268);
-  --muted-foreground: oklch(0.66 0.03 265);
+  --muted: oklch(0.26 0.018 68);
+  --muted-foreground: oklch(0.7 0.02 75);
 
-  --accent: oklch(0.3 0.07 275);
-  --accent-foreground: oklch(0.88 0.12 285);
+  --accent: oklch(0.32 0.05 72);
+  --accent-foreground: oklch(0.9 0.12 78);
 
   --destructive: oklch(0.6 0.21 25);
   --destructive-foreground: oklch(0.98 0.01 25);
-  --success: oklch(0.78 0.16 160);
-  --warning: oklch(0.78 0.16 75);
+  --success: oklch(0.72 0.16 155);
+  --warning: oklch(0.8 0.15 78);
 
-  /* the UnderHood violet (gradients, glows) */
-  --violet: oklch(0.62 0.22 295);
-
-  --border: oklch(0.3 0.05 270);
-  --input: oklch(0.33 0.05 270);
-  --ring: oklch(0.82 0.13 195);
+  --border: oklch(0.31 0.02 70);
+  --input: oklch(0.34 0.022 70);
+  --ring: oklch(0.79 0.155 72);
 }
 
 @theme inline {
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -62,7 +58,6 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --color-violet: var(--violet);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -81,18 +76,17 @@ body,
 body {
   @apply bg-background text-foreground font-sans antialiased;
   overscroll-behavior-y: none;
-  /* the provided background textures (assets/bg_*.png, served from /public) carry the
-     cyan/violet glow + grid; a soft vignette keeps content readable over them */
+  /* Workshop depth: a soft warm glow from above + vignette. Texture from the subject's world. */
   background-image:
-    radial-gradient(140% 120% at 50% 120%, oklch(0.08 0.02 265 / 0.5) 0%, transparent 55%),
-    radial-gradient(120% 60% at 50% -8%, oklch(0.3 0.08 220 / 0.1) 0%, transparent 60%);
+    radial-gradient(120% 60% at 50% -8%, oklch(0.3 0.06 72 / 0.16) 0%, transparent 60%),
+    radial-gradient(140% 120% at 50% 120%, oklch(0.12 0.02 60 / 0.55) 0%, transparent 55%);
   background-attachment: fixed;
 }
 
-/* thin scrollbars */
+/* thin scrollbars for the chat */
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.38 0.05 270) transparent;
+  scrollbar-color: oklch(0.36 0.02 70) transparent;
 }
 
 /* Elevation, declared once: offset + soft blur (no zero-offset halos) */
@@ -101,28 +95,6 @@ body {
 }
 .elev-2 {
   box-shadow: 0 2px 4px oklch(0 0 0 / 0.4), 0 8px 20px oklch(0 0 0 / 0.35);
-}
-
-/* UnderHood accent glows (the design's neon edges) */
-.glow-cyan {
-  box-shadow: 0 0 0 1px oklch(0.82 0.13 195 / 0.35), 0 0 24px oklch(0.82 0.13 195 / 0.18);
-}
-.glow-violet {
-  box-shadow: 0 0 0 1px oklch(0.62 0.22 295 / 0.4), 0 0 24px oklch(0.62 0.22 295 / 0.2);
-}
-.glow-red {
-  box-shadow: 0 0 0 1px oklch(0.6 0.21 25 / 0.5), 0 0 28px oklch(0.6 0.21 25 / 0.25);
-}
-.glow-amber {
-  box-shadow: 0 0 0 1px oklch(0.78 0.16 75 / 0.4), 0 0 24px oklch(0.78 0.16 75 / 0.18);
-}
-
-/* the CTA gradient of the design (cyan -> violet) */
-.grad-cta {
-  background-image: linear-gradient(90deg, oklch(0.82 0.13 195) 0%, oklch(0.62 0.22 295) 100%);
-}
-.grad-cta:disabled {
-  background-image: none;
 }
 
 @keyframes msg-in {
@@ -164,4 +136,16 @@ body {
 }
 .chip-in {
   animation: chip-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes cite-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(245 165 36 / 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgb(245 165 36 / 0);
+  }
+}
+.cite-pulse {
+  animation: cite-pulse 0.9s cubic-bezier(0.16, 1, 0.3, 1) 2;
 }

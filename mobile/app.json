@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "Garage Augmenté",
+    "slug": "garage-augmente",
+    "scheme": "garage-augmente",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "tn.garageaugmente.app",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSLocalNetworkUsageDescription": "L'application contacte le serveur de diagnostic sur votre réseau local."
+      }
+    },
+    "android": {
+      "package": "tn.garageaugmente.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Le micro sert à enregistrer le bruit du moteur pour le pré-diagnostic."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Les photos servent à lire les voyants du tableau de bord.",
+          "cameraPermission": "L'appareil photo sert à photographier les voyants du tableau de bord."
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-asset",
+      "expo-font",
+      "expo-image"
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:8000"
+    }
+  }
+}

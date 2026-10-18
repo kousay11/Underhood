@@ -21,3 +21,8 @@ models/
 training/audio/data/
 web/node_modules/
 web/dist/
+
+# Handoff (old UI) — garage app
+mobile/node_modules/
+garage/runs/
+garage/.env
