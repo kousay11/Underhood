@@ -32,7 +32,7 @@
 | Mohamed Khayat | [Yasmine Askri](https://github.com/yasminaaskri) |
 | Taoufik Krid | Youssef Azzouz |
 |  [Amani Ghribi](https://github.com/amanighribi) | Kousay Najar |
-| Hazem Ilahi | |
+| [Hazem Ilahi](https://github.com/Dyaus2) | |
 
 **Coach:** Sonia Mesbeh
 
