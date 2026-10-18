@@ -12,7 +12,14 @@ from langgraph.types import interrupt
 
 import server as service
 from car_diag.graph import default_checkpointer
-from car_diag.state import DiagState, Hypothesis
+from car_diag.state import (
+    AudioResult,
+    DiagState,
+    Evidence,
+    Hypothesis,
+    Vehicle,
+    WarningLight,
+)
 
 
 def sse_events(resp) -> list[tuple[str, dict]]:
@@ -35,7 +42,8 @@ class Counters:
         self.audio = 0
 
 
-def build_scripted_graph(counters: Counters, out_dir: Path, interrupt_on_empty: bool = True):
+def build_scripted_graph(counters: Counters, out_dir: Path, interrupt_on_empty: bool = True,
+                         fail_at: str | None = None):
     """A small graph with the real node names and the real fan-out/join shape, scripted nodes."""
     def intake_node(state: DiagState) -> dict:
         if interrupt_on_empty and not state.get("symptoms") and not state.get("vehicle_text"):
@@ -58,6 +66,8 @@ def build_scripted_graph(counters: Counters, out_dir: Path, interrupt_on_empty: 
         return {"audio": None, "trace": ["audio: scripted"]}
 
     def diagnostic_node(state: DiagState) -> dict:
+        if fail_at == "diagnostic":
+            raise RuntimeError("scripted failure")
         return {"hypotheses": [Hypothesis(cause="low oil", system="engine", confidence=0.7,
                                           rationale="r")],
                 "evidence": [], "trace": ["diagnostic: scripted"]}
@@ -91,9 +101,10 @@ def build_scripted_graph(counters: Counters, out_dir: Path, interrupt_on_empty: 
     return g.compile(checkpointer=default_checkpointer())
 
 
-def make_client(tmp_path, monkeypatch, counters: Counters, interrupt_on_empty=True):
+def make_client(tmp_path, monkeypatch, counters: Counters, interrupt_on_empty=True,
+                fail_at: str | None = None):
     monkeypatch.setattr(service, "settings", SimpleNamespace(output_dir=str(tmp_path)))
-    g = build_scripted_graph(counters, Path(tmp_path), interrupt_on_empty)
+    g = build_scripted_graph(counters, Path(tmp_path), interrupt_on_empty, fail_at)
     return TestClient(service.build_app(g)), counters
 
 
@@ -140,6 +151,67 @@ def test_health_reports_liveness_and_resident_models():
     assert r.status_code == 200
     assert r.json() == {"ok": True, "resident": ["critic (cpu)"],
                         "models": {"critic": {"heavy": True, "device": "cpu"}}}
+
+
+# ------------------------------------------------------------------ error path
+def test_failing_node_emits_error_event_not_report(tmp_path, monkeypatch):
+    """The `error` SSE event is the contract for a mid-run failure: one error event with the
+    run id, no report event, the stream ends cleanly (no crash, no hang)."""
+    client, counters = make_client(tmp_path, monkeypatch, Counters(), fail_at="diagnostic")
+    r = client.post("/diag/run", data={"text": "bruit"})
+    assert r.status_code == 200
+    ev = sse_events(r)
+    names = [e for e, _ in ev]
+    assert "report" not in names
+    assert names[-1] == "error"
+    assert ev[-1][1]["error"] == "scripted failure"
+    assert len(ev[-1][1]["run_id"]) == 16
+    # perception already ran before the failure; diagnostic and after never ran
+    assert counters.vision == 1 and counters.audio == 1
+
+
+def test_checkpointer_serde_round_trips_state_types_typed():
+    """The serde allowlist is what makes resume safe: every state type must come back TYPED
+    through the checkpointer's serde. An unlisted type is silently demoted to a plain dict on
+    the JSON path (warning only), and attribute access on it (h.supported, l.colour, ...) dies
+    at runtime in critic/writer — so a new state.py pydantic type without an allowlist entry
+    must fail HERE, not in production."""
+    state = {
+        "vehicle": Vehicle(make="Peugeot", model="208", year=2019),
+        "lights": [WarningLight(code="Oil", name="Oil Pressure", colour="red",
+                                confidence=0.9, system="engine")],
+        "audio": AudioResult(label="dead_battery", confidence=0.26,
+                             top3=[("dead_battery", 0.26)], is_abnormal=False, system="electrical"),
+        "evidence": [Evidence(id="S1", text="oil level", source="manual (p.17)", score=0.9,
+                              citation={"page": 17})],
+        "hypotheses": [Hypothesis(cause="low oil", system="engine", confidence=0.7,
+                                  rationale="r", supported=True, support_score=0.71)],
+    }
+    cp = default_checkpointer()
+    back = cp.serde.loads_typed(cp.serde.dumps_typed(state))
+    assert isinstance(back["vehicle"], Vehicle)
+    assert isinstance(back["lights"][0], WarningLight)
+    assert isinstance(back["audio"], AudioResult)
+    assert isinstance(back["evidence"][0], Evidence)
+    assert isinstance(back["hypotheses"][0], Hypothesis)
+    assert back["hypotheses"][0].support_score == 0.71   # fields survived, not just the class
+
+
+# ------------------------------------------------------------------ trust boundary
+def test_rejected_upload_extension_is_not_written(tmp_path, monkeypatch):
+    """The service validates the extension before writing (trust boundary): a bad extension
+    never lands on disk under uploads/."""
+    client, _ = make_client(tmp_path, monkeypatch, Counters())
+    client.post("/diag/run", data={"text": "bruit"},
+                files={"image": ("evil.exe", b"MZ", "application/octet-stream")})
+    written = [p.name for d in tmp_path.glob("uploads/*") for p in d.iterdir()]
+    assert "evil.exe" not in written
+
+
+def test_measurements_must_be_a_json_object(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path, monkeypatch, Counters())
+    assert client.post("/diag/run", data={"text": "x", "measurements": "{not json"}).status_code == 400
+    assert client.post("/diag/run", data={"text": "x", "measurements": "[1, 2]"}).status_code == 400
 
 
 # ------------------------------------------------------------------ interrupt / resume (AC2)

@@ -14,6 +14,7 @@ Public interface (the web proxy prefix is /diag; the thin UI talks only to the b
 One run = one thread_id (= the run id). The graph's InMemorySaver keeps the run's state
 between the /diag/run stream and the /diag/resume stream of the same run.
 """
+import asyncio
 import json
 import os
 import re
@@ -42,6 +43,20 @@ from car_diag.state import DiagState
 SSE_MT = "text/event-stream"
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 REPORT_ID_RE = re.compile(r"^[a-f0-9]{16}$")
+
+# per-run resume guard: two concurrent /diag/resume on the same thread would both pass the
+# `snap.next` check and double-invoke the checkpointer thread
+_resume_locks: dict[str, asyncio.Lock] = {}
+
+
+async def _locked_stream(lock: asyncio.Lock, gen):
+    """Hold the resume lock for the whole stream (released when the client disconnects
+    too — the response iterator is closed, which runs the finally)."""
+    try:
+        async for chunk in gen:
+            yield chunk
+    finally:
+        lock.release()
 
 
 class HealthProvider(Protocol):
@@ -165,9 +180,14 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
                      dtc_codes: list[str] = Form([]),
                      image: UploadFile = File(None), audio: UploadFile = File(None)):
         """Answer the intake's interrupt: the same run continues (checkpointer, no re-run)."""
+        lock = _resume_locks.setdefault(run_id, asyncio.Lock())
+        if lock.locked():
+            raise HTTPException(status_code=409, detail="resume already in flight for this run")
+        await lock.acquire()   # no await between the check and the acquire -> no race
         config: RunnableConfig = {"configurable": {"thread_id": run_id}}
         snap = g.get_state(config)
         if not snap.next:
+            lock.release()
             raise HTTPException(status_code=404, detail="unknown run or run not paused")
         answer: dict = {}
         if vehicle_text:
@@ -189,7 +209,7 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
             answer["audio_path"] = audio_path
         if errors:
             answer["errors"] = errors
-        return StreamingResponse(run_stream(g, Command(resume=answer or None), run_id),
+        return StreamingResponse(_locked_stream(lock, run_stream(g, Command(resume=answer or None), run_id)),
                                  media_type=SSE_MT, headers=SSE_HEADERS)
 
     @app.get("/diag/reports/{rid}.pdf")

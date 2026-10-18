@@ -10,9 +10,11 @@ from .agents.perception import audio_node, vision_node
 from .agents.writer import writer_node
 from .state import AudioResult, DiagState, Evidence, Hypothesis, Vehicle, WarningLight
 
-# our state types, registered with the checkpointer's serde. An explicit allowlist is STRICT
-# (unlisted types are blocked): per-(module, class) keys for the msgpack path, module prefix
-# for the JSON path.
+# our state types, registered with the checkpointer's serde. An explicit allowlist changes
+# unlisted types from "warn + allow" to a hard policy per path: the msgpack path BLOCKS them,
+# the JSON path demotes them to a plain dict (with a warning) — attribute access on such a
+# value would die at runtime, so every state.py pydantic type must stay listed here.
+# (Per-(module, class) keys for the msgpack path; module prefix for the JSON path.)
 _STATE_TYPES = [("car_diag.state", cls.__name__)
                 for cls in (Vehicle, WarningLight, AudioResult, Evidence, Hypothesis)]
 
