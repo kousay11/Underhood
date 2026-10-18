@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 import car_diag.providers as providers
 import server as service
-from test_providers import _patch, _settings
+from test_providers import _patch
 
 
 def _client(monkeypatch, tmp_path, local_ids, **kw):

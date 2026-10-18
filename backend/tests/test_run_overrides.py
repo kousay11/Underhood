@@ -65,11 +65,14 @@ def test_valid_llm_override_applies_to_every_llm_call_of_the_run(fake_http, tmp_
 
 
 def test_run_without_override_uses_the_default_provider(fake_http, tmp_path, monkeypatch):
+    """No per-run override and no persisted default: every LLM call uses the env default
+    (injected by the service, so the run is explicit about its provider end to end)."""
     capture = []
     client = _client(monkeypatch, tmp_path, capture)
     r = client.post("/diag/run", data={"text": "niveau d'huile bas", "vehicle_text": "peugeot 208"})
     assert r.status_code == 200 and sse_events(r)[-1][0] == "report"
-    assert len(capture) == 4 and all(p is None for p in capture)
+    assert len(capture) == 4 and all(p is not None and p.model == "qwen3.5-9b-thinking"
+                                     for p in capture)
 
 
 def test_unknown_llm_override_400_with_allowed_list_and_nothing_runs(fake_http, tmp_path, monkeypatch):
@@ -88,3 +91,26 @@ def test_unknown_vlm_override_400_with_allowed_list(fake_http, tmp_path, monkeyp
     client = _client(monkeypatch, tmp_path, capture)
     r = client.post("/diag/run", data={"text": "x", "vlm_model": "nope-vlm"})
     assert r.status_code == 400 and "nope-vlm" in r.json()["detail"]
+
+
+def test_persisted_default_applies_to_new_runs_and_override_wins_for_one_run_only(
+        fake_http, tmp_path, monkeypatch):
+    """US40/AC2: POST /diag/models/default persists — NEW runs (no per-run override) use it;
+    a per-run override still wins for that run only, without clobbering the persisted default."""
+    capture = []
+    client = _client(monkeypatch, tmp_path, capture)
+    r = client.post("/diag/models/default", json={"role": "llm", "model": "minicpm-v-4.7-1b"})
+    assert r.status_code == 200
+    # new run, no override -> every LLM call uses the persisted default
+    r = client.post("/diag/run", data={"text": "niveau d'huile bas", "vehicle_text": "peugeot 208"})
+    assert r.status_code == 200 and sse_events(r)[-1][0] == "report"
+    assert len(capture) == 4
+    assert all(p is not None and p.model == "minicpm-v-4.7-1b" for p in capture)
+    # a per-run override wins for that run only...
+    capture.clear()
+    r = client.post("/diag/run", data={"text": "x", "vehicle_text": "peugeot",
+                                       "llm_model": "qwen3.5-9b-thinking"})
+    assert r.status_code == 200
+    assert len(capture) == 4 and all(p.model == "qwen3.5-9b-thinking" for p in capture)
+    # ...and the persisted default survives the override
+    assert client.get("/diag/models").json()["llm"]["default"] == "minicpm-v-4.7-1b"

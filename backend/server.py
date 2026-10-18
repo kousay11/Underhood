@@ -141,31 +141,26 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
     g = compiled_graph or graph_mod.graph
 
     @app.post("/diag/run")
-    async def run(text: str = Form(""), vehicle_text: str = Form(""),
-                  dtc_codes: list[str] = Form([]), audio_context: str = Form(None),
-                  measurements: str = Form(None), language: str = Form("en"),
-                  llm_model: str = Form(None), llm_base_url: str = Form(None),
-                  llm_api_key: str = Form(None),
-                  vlm_model: str = Form(None), vlm_base_url: str = Form(None),
-                  vlm_api_key: str = Form(None),
-                  image: UploadFile = File(None), audio: UploadFile = File(None)):
+    def run(text: str = Form(""), vehicle_text: str = Form(""),
+            dtc_codes: list[str] = Form([]), audio_context: str = Form(None),
+            measurements: str = Form(None), language: str = Form("en"),
+            llm_model: str = Form(None), llm_base_url: str = Form(None),
+            llm_api_key: str = Form(None),
+            vlm_model: str = Form(None), vlm_base_url: str = Form(None),
+            vlm_api_key: str = Form(None),
+            image: UploadFile = File(None), audio: UploadFile = File(None)):
         """One multipart diagnosis request -> the SSE stream (PRD B: single upload endpoint).
-        Per-run model overrides (llm_*/vlm_*) are validated against the allow-list: unknown
-        model -> 400 with the allowed list, never a silent fallback (U-06)."""
+        The effective per-role providers (validated override > persisted default > env)
+        are injected into the run's state, so EVERY LLM call of the run uses the same one
+        (no mixed generations mid-run; US33/US40). Unknown override model -> 400 with the
+        allowed list, never a silent fallback. (Sync endpoint: the allow-list discovery and
+        upload handling run in FastAPI's threadpool, off the event loop.)"""
         run_id = uuid.uuid4().hex[:16]
-        if llm_model or vlm_model:
-            al = providers.allowlist()
-            try:
-                if llm_model:
-                    providers.validate_override("llm", llm_model, al)
-                if vlm_model:
-                    providers.validate_override("vlm", vlm_model, al)
-            except ValueError as e:
-                raise HTTPException(status_code=400, detail=str(e))
-        overrides = {k: v for k, v in (("llm_model", llm_model), ("llm_base_url", llm_base_url),
-                                       ("llm_api_key", llm_api_key),
-                                       ("vlm_model", vlm_model), ("vlm_base_url", vlm_base_url),
-                                       ("vlm_api_key", vlm_api_key)) if v}
+        try:
+            eff_llm, eff_vlm = providers.run_providers(llm_model, llm_base_url, llm_api_key,
+                                                       vlm_model, vlm_base_url, vlm_api_key)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
         state: DiagState = {
             "symptoms": text or None,
             "vehicle_text": vehicle_text or None,
@@ -173,9 +168,11 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
             "audio_context": audio_context,
             "measurements": _measurements(measurements),
             "language": language,
+            "model_overrides": {"llm_model": eff_llm.model, "llm_base_url": eff_llm.base_url,
+                                "llm_api_key": eff_llm.api_key,
+                                "vlm_model": eff_vlm.model, "vlm_base_url": eff_vlm.base_url,
+                                "vlm_api_key": eff_vlm.api_key},
         }
-        if overrides:
-            state["model_overrides"] = overrides
         errors: list[str] = []
         image_path, err = _save_upload(run_id, image, IMG_EXT, "image")
         if err:
@@ -243,9 +240,8 @@ def build_app(compiled_graph=None, model_manager: HealthProvider = manager) -> F
         provider + the local model server's models) and the current default (persisted if
         set, else the env provider). Api keys never leave the backend."""
         al = providers.allowlist()
-        defaults = providers.read_defaults()
-        return {role: {"default": defaults.get(role, entries[0].model)
-                       if defaults.get(role) in {e.model for e in entries} else entries[0].model,
+        persisted = providers.read_defaults()
+        return {role: {"default": providers.current_default(entries, persisted.get(role)),
                        "allowed": [{"model": e.model, "capabilities": list(e.capabilities),
                                     "source": e.source} for e in entries]}
                 for role, entries in al.items()}

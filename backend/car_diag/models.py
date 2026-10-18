@@ -31,6 +31,7 @@ from typing import Any, Protocol
 from pydantic import SecretStr
 
 from .config import settings
+from .providers import Provider
 
 
 @dataclass(frozen=True)
@@ -151,16 +152,15 @@ class ModelManager:
                            for n, h in sorted(self._loaded.items())},
             }
 
-    def vlm_handle(self, overrides: dict | None = None) -> Any:
-        """External VLM handle: the shared one, or a per-request one built from overrides
-        (hosted HTTP client — no in-process weights, so no eviction interaction, and it is
-        not tracked as resident)."""
-        if not overrides:
+    def vlm_handle(self, provider: Provider | None = None) -> Any:
+        """External VLM handle: the shared one, or a per-run one built from the run's effective
+        provider (hosted HTTP client — no in-process weights, so no eviction interaction, and it
+        is not tracked as resident)."""
+        if provider is None:
             return self.get("vlm")
         from langchain_openai import ChatOpenAI
-        return ChatOpenAI(base_url=overrides.get("vlm_base_url") or settings.vlm_base_url,
-                          api_key=SecretStr(overrides.get("vlm_api_key") or settings.llm_api_key),
-                          model=overrides.get("vlm_model") or settings.vlm_model, temperature=0)
+        return ChatOpenAI(base_url=provider.base_url, api_key=SecretStr(str(provider.api_key)),
+                          model=provider.model, temperature=0)
 
 
 # ------------------------------------------------------------------ v1 adapters

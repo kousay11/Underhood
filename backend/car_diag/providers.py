@@ -111,17 +111,48 @@ def write_default(role: str, model: str) -> None:
     p.write_text(json.dumps(d, indent=2))
 
 
-def resolve(role: str, override: Provider | None) -> Provider:
+def resolve(role: str, override: Provider | None, al: dict[str, list[Provider]] | None = None) -> Provider:
     """The effective provider for a new run: override > persisted default (if still in the
-    allow-list) > env default."""
+    allow-list) > env default. Pass the run's pre-built allow-list to avoid a second
+    local-server discovery."""
     if override is not None:
         return override
-    entries = allowlist()[role]
+    entries = (al if al is not None else allowlist())[role]
     want = read_defaults().get(role)
     for e in entries:
         if e.model == want:
             return e
     return entries[0]
+
+
+def current_default(entries: list[Provider], persisted: str | None) -> str:
+    """The role's current default for GET /diag/models: the persisted one if it is still
+    in the allow-list, else the env provider's model (entries[0])."""
+    return persisted if persisted in {e.model for e in entries} else entries[0].model
+
+
+def run_providers(llm_model: str | None = None, llm_base_url: str | None = None,
+                  llm_api_key: str | None = None,
+                  vlm_model: str | None = None, vlm_base_url: str | None = None,
+                  vlm_api_key: str | None = None) -> tuple[Provider, Provider]:
+    """The effective per-role providers for a NEW run (US40): validated per-run override >
+    persisted default (if still allowed) > env default. One allow-list build (one local-server
+    discovery) for both roles. Unknown override model -> ValueError with the allowed list
+    (the service maps it to a 400 — never a silent fallback).
+    Trust boundary: the per-run *_base_url/*_api_key ride client-side by design — the local
+    operator points a known (allow-listed) model at their own hosted endpoint; the model
+    name is always validated, the service is single-operator."""
+    al = allowlist()
+
+    def _ov(role: str, model: str | None, base_url: str | None, api_key: str | None) -> Provider | None:
+        if not model:
+            return None
+        canonical = validate_override(role, model, al)
+        return Provider(model, base_url or canonical.base_url, api_key or canonical.api_key,
+                        canonical.capabilities, source="override")
+
+    return (resolve("llm", _ov("llm", llm_model, llm_base_url, llm_api_key), al),
+            resolve("vlm", _ov("vlm", vlm_model, vlm_base_url, vlm_api_key), al))
 
 
 def run_provider(state: Mapping[str, Any], role: str) -> Provider | None:

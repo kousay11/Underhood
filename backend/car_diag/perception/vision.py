@@ -59,11 +59,11 @@ Ignore turn signals, headlights, seat belt, door open, fuel level.
 Return JSON: {{"lights":[{{"code":...,"colour":"red|amber","confidence":0..1}}]}}"""
 
 
-def detect_vlm(image_path: str, overrides: dict | None = None) -> list[WarningLight]:
+def detect_vlm(image_path: str, provider=None) -> list[WarningLight]:
     from langchain_core.messages import HumanMessage
     from ..llm import _extract_json
 
-    vlm = manager.vlm_handle(overrides)   # external adapter: HTTP; overrides = per-request hosted provider
+    vlm = manager.vlm_handle(provider)   # external adapter: HTTP; provider = the run's effective VLM provider
     b64 = base64.b64encode(open(image_path, "rb").read()).decode()
     msg = HumanMessage(content=[
         {"type": "text", "text": VLM_PROMPT.format(codes=", ".join(YOLO_SHORT))},
@@ -81,7 +81,8 @@ def detect_vlm(image_path: str, overrides: dict | None = None) -> list[WarningLi
     return out
 
 
-def detect(image_path: str, overrides: dict | None = None) -> list[WarningLight]:
-    """Dispatch to the configured backend (vision_backend). `overrides` are per-request VLM
-    overrides (hosted provider for this request only); they do not affect the YOLO path."""
-    return detect_vlm(image_path, overrides) if settings.vision_backend == "vlm" else detect_yolo(image_path)
+def detect(image_path: str, provider=None) -> list[WarningLight]:
+    """Dispatch to the configured backend (vision_backend). `provider` is the run's effective
+    VLM provider (validated override > persisted default > env, resolved at the service
+    boundary); it does not affect the YOLO path."""
+    return detect_vlm(image_path, provider) if settings.vision_backend == "vlm" else detect_yolo(image_path)

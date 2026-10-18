@@ -22,6 +22,7 @@ from car_diag.perception import audio as audio_mod
 from car_diag.perception import vision as vision_mod
 from car_diag.state import Hypothesis, Vehicle
 from conftest import HandleAdapter
+from test_providers import _patch
 from test_stream_contract import sse_events
 
 
@@ -100,6 +101,9 @@ def _mock_llms(monkeypatch, seen):
 
 def test_run_with_text_photo_and_clip_streams_the_full_pipeline(fake_http, tmp_path, monkeypatch):
     import server as service
+
+    # deterministic provider seam: no live llama-swap discovery, no real .env, tmp defaults file
+    _patch(monkeypatch, tmp_path, ["qwen3.5-9b-thinking", "minicpm-v-4.7-1b"])
 
     seen = {}
     _mock_llms(monkeypatch, seen)

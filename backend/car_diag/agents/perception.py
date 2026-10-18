@@ -1,5 +1,6 @@
 """2a Vision agent and 2b Audio agent (run in parallel)."""
 from ..config import settings
+from ..providers import run_provider
 from ..state import DiagState
 
 
@@ -9,7 +10,7 @@ def vision_node(state: DiagState) -> dict:
         return {"lights": [], "trace": ["vision: skipped (no photo)"]}
     try:
         from ..perception.vision import detect
-        lights = detect(image_path, state.get("model_overrides"))
+        lights = detect(image_path, run_provider(state, "vlm"))   # the run's effective VLM provider
         desc = ", ".join(f"{l.code}({l.colour},{l.confidence:.2f})" for l in lights) or "no light detected"
         return {"lights": lights, "trace": [f"vision[{settings.vision_backend}]: {desc}"]}
     except Exception as e:                       # perception failure must not kill the run

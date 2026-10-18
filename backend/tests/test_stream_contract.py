@@ -11,6 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 import server as service
+from car_diag import providers
 from car_diag.graph import default_checkpointer
 from car_diag.state import (
     AudioResult,
@@ -104,6 +105,14 @@ def build_scripted_graph(counters: Counters, out_dir: Path, interrupt_on_empty: 
 def make_client(tmp_path, monkeypatch, counters: Counters, interrupt_on_empty=True,
                 fail_at: str | None = None):
     monkeypatch.setattr(service, "settings", SimpleNamespace(output_dir=str(tmp_path)))
+    # deterministic provider seam: no live llama-swap discovery, no real .env, tmp defaults file
+    monkeypatch.setattr(providers, "local_model_ids", lambda: ["qwen3.5-9b-thinking"])
+    monkeypatch.setattr(providers, "settings", SimpleNamespace(
+        llm_base_url="http://localhost:8080/v1", llm_api_key="k-llm", llm_model="qwen3.5-9b-thinking",
+        llm_temperature=0.1, vlm_base_url="http://localhost:8080/v1", vlm_model="qwen3.5-9b-thinking",
+        local_models_url="http://localhost:8080/v1", local_models_api_key="k-local",
+        vision_models="qwen3.5-9b-thinking",
+        model_defaults_file=str(tmp_path / "defaults.json")))
     g = build_scripted_graph(counters, Path(tmp_path), interrupt_on_empty, fail_at)
     return TestClient(service.build_app(g)), counters
 
