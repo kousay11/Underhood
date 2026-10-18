@@ -31,7 +31,7 @@
 |---|---|
 | Mohamed Khayat | [Yasmine Askri](https://github.com/yasminaaskri) |
 | [Taoufik Krid](https://github.com/taoufikrid) | Youssef Azzouz |
-|  [Amani Ghribi](https://github.com/amanighribi) | Kousay Najar |
+|  [Amani Ghribi](https://github.com/amanighribi) | [Kousay Najar](https://github.com/kousay11) |
 | [Hazem Ilahi](https://github.com/Dyaus2) | |
 
 **Coach:** Sonia Mesbeh
