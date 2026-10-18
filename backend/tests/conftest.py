@@ -1,9 +1,36 @@
-"""Shared fakes for backend tests: a stub `httpx` module that records calls (no network).
+"""Shared fakes for backend tests: a stub `httpx` module that records calls (no network),
+and a fake model-manager adapter that records load/evict calls (no real weights).
 
 The retrieval seam (car_diag.retrieval) imports the `httpx` module, so tests swap that
 module attribute for a FakeHTTP instance. Nothing in these tests touches :8010.
 """
+import time
+
 import pytest
+
+from car_diag.models import ModelHandle
+
+
+class HandleAdapter:
+    """Fake model-manager adapter: records load/unload calls.
+
+    With a fixed `obj` it always returns that handle (behavioral tests); with `obj=None`
+    it returns a fresh object per load (policy tests that must see a reload).
+    """
+
+    def __init__(self, name, obj=None, heavy=True, delay=0.0):
+        self.name, self.obj, self.heavy, self.delay = name, obj, heavy, delay
+        self.loads, self.unloads = 0, 0
+
+    def load(self):
+        if self.delay:
+            time.sleep(self.delay)
+        self.loads += 1
+        return ModelHandle(obj=self.obj if self.obj is not None else object(),
+                           heavy=self.heavy, device="cuda")
+
+    def unload(self, handle):
+        self.unloads += 1
 
 
 class FakeResponse:

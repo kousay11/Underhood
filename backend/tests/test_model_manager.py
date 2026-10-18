@@ -10,39 +10,22 @@ record load/evict calls:
 """
 import sys
 import threading
-import time
 import types
 
 import pytest
 
 from car_diag import models
-from car_diag.models import ModelHandle, ModelManager
-
-
-class FakeAdapter:
-    """Records load/unload calls; `heavy` emulates an in-process weight footprint."""
-
-    def __init__(self, name, heavy=True, delay=0.0):
-        self.name, self.heavy, self.delay = name, heavy, delay
-        self.loads, self.unloads = 0, 0
-
-    def load(self):
-        if self.delay:
-            time.sleep(self.delay)
-        self.loads += 1
-        return ModelHandle(obj=object(), heavy=self.heavy, device="cuda")
-
-    def unload(self, handle):
-        self.unloads += 1
+from car_diag.models import ModelManager
+from conftest import HandleAdapter
 
 
 @pytest.fixture
 def fakes():
     return {
-        "vlm": FakeAdapter("vlm"),
-        "critic": FakeAdapter("critic"),
-        "audio": FakeAdapter("audio", heavy=False),
-        "yolo": FakeAdapter("yolo", heavy=False),
+        "vlm": HandleAdapter("vlm"),
+        "critic": HandleAdapter("critic"),
+        "audio": HandleAdapter("audio", heavy=False),
+        "yolo": HandleAdapter("yolo", heavy=False),
     }
 
 
@@ -169,17 +152,17 @@ def _fake_torch(cuda_available, mps_available=False):
     return m
 
 
-def test_pick_device_explicit_wins(monkeypatch):
+def test_pick_backend_device_explicit_wins(monkeypatch):
     monkeypatch.setitem(sys.modules, "torch", _fake_torch(False))
-    assert models.pick_device("cpu") == "cpu"
+    assert models.pick_backend_device("cpu") == "cpu"
 
 
-def test_pick_device_auto_falls_back_without_gpu(monkeypatch):
+def test_pick_backend_device_auto_falls_back_without_gpu(monkeypatch):
     monkeypatch.setitem(sys.modules, "torch", _fake_torch(False))
-    assert models.pick_device(None) == "cpu"
-    assert models.pick_device("auto") == "cpu"
+    assert models.pick_backend_device(None) == "cpu"
+    assert models.pick_backend_device("auto") == "cpu"
 
 
-def test_pick_device_auto_prefers_gpu(monkeypatch):
+def test_pick_backend_device_auto_prefers_gpu(monkeypatch):
     monkeypatch.setitem(sys.modules, "torch", _fake_torch(True))
-    assert models.pick_device("auto") == "cuda"
+    assert models.pick_backend_device("auto") == "cuda"

@@ -4,6 +4,7 @@ The models come from the model manager's handles (yolo / vlm) — no model const
 here (U-04)."""
 import base64
 import json
+from typing import Literal
 
 import numpy as np
 from PIL import Image
@@ -12,9 +13,6 @@ from ..config import settings
 from ..knowledge import LIGHT_INFO, YOLO_CLASSES, YOLO_SHORT
 from ..models import manager
 from ..state import WarningLight
-
-
-from typing import Literal
 
 
 def measure_colour(img: Image.Image, box) -> Literal["red", "amber", "unknown"]:

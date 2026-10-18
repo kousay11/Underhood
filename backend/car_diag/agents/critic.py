@@ -21,12 +21,6 @@ URGENCY_ORDER = ["monitor", "soon", "stop"]
 ALWAYS_STOP_LIGHTS = {"Oil", "Overheat", "Brake", "Charge"}  # stop even if photographed as amber
 
 
-def _judge():
-    """The critic handle from the model manager: ready d1 judge, or the lexical fallback.
-    (Eviction policy for the VLM ⊕ critic pair lives in the manager, in one place.)"""
-    return manager.get("critic")
-
-
 SUPPORT_Q = {"type": "noul",
              "instructions": "Do the evidence passages support the claimed cause for these observations?",
              "criteria": {"true": "The passages explicitly link these symptoms/lights/codes to this cause",
@@ -42,7 +36,9 @@ def critic_node(state: DiagState) -> dict:
     hyps = [h.model_copy() for h in state.get("hypotheses") or []]
     ev = {e.id: e for e in state.get("evidence") or []}
     obs = observations(state)
-    flags, judge = [], _judge()
+    # The critic handle from the model manager: ready d1 judge, or the lexical fallback
+    # (eviction policy for the VLM ⊕ critic pair lives in the manager, in one place).
+    flags, judge = [], manager.get("critic")
 
     # ---- a) d1 decisions (one packed batch: one support question per hypothesis + urgency).
     # The handle speaks .batch() whether it is the d1 judge or the lexical fallback.

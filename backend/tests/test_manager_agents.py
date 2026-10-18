@@ -5,21 +5,9 @@ from types import SimpleNamespace
 
 from PIL import Image
 
-from car_diag.models import ModelHandle, ModelManager
+from car_diag.models import ModelManager
 from car_diag.state import Evidence, Hypothesis, Vehicle, WarningLight
-
-
-class HandleAdapter:
-    def __init__(self, name, obj, heavy=False):
-        self.name, self.obj, self.heavy = name, obj, heavy
-        self.loads, self.unloads = 0, 0
-
-    def load(self):
-        self.loads += 1
-        return ModelHandle(self.obj, heavy=self.heavy, device="cpu")
-
-    def unload(self, handle):
-        self.unloads += 1
+from conftest import HandleAdapter
 
 
 # ------------------------------------------------------------------ critic

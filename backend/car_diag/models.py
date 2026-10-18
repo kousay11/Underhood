@@ -50,8 +50,10 @@ class Adapter:
         pass
 
 
-def pick_device(requested: str | None = None) -> str:
-    """The manager's device policy: an explicit request wins, else cuda > mps > cpu."""
+def pick_backend_device(requested: str | None = None) -> str:
+    """The manager's device policy for the backend process: an explicit request wins,
+    else cuda > mps > cpu. (The retrieval service has its own pick_device with a free-VRAM
+    check — different policy, different process; the distinct names keep that honest.)"""
     if requested and requested != "auto":
         return requested
     import torch
@@ -89,10 +91,6 @@ class ModelManager:
         self._loaded: dict[str, ModelHandle] = {}
         self._lock = threading.RLock()
 
-    def register(self, name: str, adapter: Adapter) -> None:
-        """Swap or add an adapter (test / extension seam)."""
-        self._adapters[name] = adapter
-
     def get(self, name: str) -> Any:
         """Return a ready handle, loading on first use (double-checked under the lock)."""
         h = self._loaded.get(name)
@@ -129,7 +127,7 @@ class ModelManager:
         with self._lock:
             return {
                 "ok": True,
-                "resident": sorted(n for n, h in self._loaded.items() if h.heavy),
+                "resident": self.resident(),
                 "models": {n: {"heavy": h.heavy, "device": h.device}
                            for n, h in sorted(self._loaded.items())},
             }
@@ -196,7 +194,7 @@ class CriticAdapter(Adapter):
 
     def load(self) -> ModelHandle:
         try:
-            judge = D1Judge(settings.critic_model, pick_device(settings.critic_device))
+            judge = D1Judge(settings.critic_model, pick_backend_device(settings.critic_device))
             return ModelHandle(judge, heavy=True, device=judge.device)
         except Exception as e:                      # keeps the pipeline usable on machines without it
             print(f"[critic] d1 unavailable ({e}); using lexical fallback")
@@ -210,7 +208,7 @@ class AudioAdapter(Adapter):
         from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
         fe = AutoFeatureExtractor.from_pretrained(settings.audio_model_dir)
         model = AutoModelForAudioClassification.from_pretrained(settings.audio_model_dir).eval()
-        dev = pick_device(None)
+        dev = pick_backend_device(None)
         return ModelHandle((fe, model.to(dev), dev), heavy=False, device=dev)
 
 
