@@ -1,4 +1,4 @@
 {
   "venv": "../.venv",
-  "include": ["car_diag"]
+  "include": ["car_diag", "server.py"]
 }

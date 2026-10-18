@@ -151,6 +151,17 @@ class ModelManager:
                            for n, h in sorted(self._loaded.items())},
             }
 
+    def vlm_handle(self, overrides: dict | None = None) -> Any:
+        """External VLM handle: the shared one, or a per-request one built from overrides
+        (hosted HTTP client — no in-process weights, so no eviction interaction, and it is
+        not tracked as resident)."""
+        if not overrides:
+            return self.get("vlm")
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(base_url=overrides.get("vlm_base_url") or settings.vlm_base_url,
+                          api_key=SecretStr(overrides.get("vlm_api_key") or settings.llm_api_key),
+                          model=overrides.get("vlm_model") or settings.vlm_model, temperature=0)
+
 
 # ------------------------------------------------------------------ v1 adapters
 
@@ -236,7 +247,7 @@ class AudioAdapter(Adapter):
         from transformers import AutoFeatureExtractor, AutoModelForAudioClassification
         fe = AutoFeatureExtractor.from_pretrained(settings.audio_model_dir)
         model = AutoModelForAudioClassification.from_pretrained(settings.audio_model_dir).eval()
-        dev = pick_backend_device(None, settings.min_free_mb)
+        dev = pick_backend_device(settings.backend_device, settings.min_free_mb)
         return ModelHandle((fe, model.to(dev), dev), heavy=False, device=dev)
 
 
@@ -245,7 +256,10 @@ class YoloAdapter(Adapter):
 
     def load(self) -> ModelHandle:
         from ultralytics import YOLO
-        return ModelHandle(YOLO(settings.yolo_weights), heavy=False, device=None)
+        dev = pick_backend_device(settings.backend_device, settings.min_free_mb)
+        m = YOLO(settings.yolo_weights)
+        m.to(dev)   # ultralytics grabs the GPU on its own otherwise — pin the policy
+        return ModelHandle(m, heavy=False, device=dev)
 
 
 def build_manager(adapters: dict[str, Adapter] | None = None) -> ModelManager:

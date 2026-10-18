@@ -4,11 +4,12 @@ from ..state import DiagState
 
 
 def vision_node(state: DiagState) -> dict:
-    if not state.get("image_path"):
+    image_path = state.get("image_path")
+    if not image_path:
         return {"lights": [], "trace": ["vision: skipped (no photo)"]}
     try:
         from ..perception.vision import detect
-        lights = detect(state["image_path"])
+        lights = detect(image_path, state.get("model_overrides"))
         desc = ", ".join(f"{l.code}({l.colour},{l.confidence:.2f})" for l in lights) or "no light detected"
         return {"lights": lights, "trace": [f"vision[{settings.vision_backend}]: {desc}"]}
     except Exception as e:                       # perception failure must not kill the run
@@ -16,11 +17,12 @@ def vision_node(state: DiagState) -> dict:
 
 
 def audio_node(state: DiagState) -> dict:
-    if not state.get("audio_path"):
+    audio_path = state.get("audio_path")
+    if not audio_path:
         return {"audio": None, "trace": ["audio: skipped (no clip)"]}
     try:
         from ..perception.audio import classify
-        res = classify(state["audio_path"])
+        res = classify(audio_path)
         return {"audio": res, "trace": [f"audio: {res.label} ({res.confidence:.2f}) top3={res.top3}"]}
     except Exception as e:
         return {"audio": None, "errors": [f"audio failed: {e}"], "trace": ["audio: error"]}

@@ -29,9 +29,16 @@ class Settings:
     yolo_conf: float = _f("YOLO_CONF", 0.25)
     audio_model_dir: str = os.getenv("AUDIO_MODEL_DIR", "models/car-audio-v3-best")
 
-    # --- Critic: LiquidAI d1-3B decision model (loaded in-process with transformers)
+    # --- Perception device: CPU by default — the GPU is shared with the local LLM stack
+    # (llama-swap/ninfer) and the backend must not squat its VRAM. BACKEND_DEVICE=auto opts
+    # in (with the min-free-VRAM check); cuda/mps are explicit.
+    backend_device: str = os.getenv("BACKEND_DEVICE", "cpu")          # cpu | auto | cuda | mps
+
+    # --- Critic: LiquidAI d1-3B decision model (loaded in-process with transformers).
+    # CPU by default: the GPU is shared with the local LLM stack (llama-swap/ninfer) and the
+    # backend must not squat its VRAM; opt in with CRITIC_DEVICE=cuda when the GPU is yours.
     critic_model: str = os.getenv("CRITIC_MODEL", "LiquidAI/d1-3B")
-    critic_device: str = os.getenv("CRITIC_DEVICE", "auto")             # auto | cuda | mps | cpu
+    critic_device: str = os.getenv("CRITIC_DEVICE", "cpu")             # cpu | auto | cuda | mps
 
     # --- Backend GPU residency: min free VRAM (MiB) before auto picks cuda (the GPU can be
     # "available" yet VRAM-occupied by the local LLM server — same check as the retrieval

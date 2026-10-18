@@ -62,6 +62,8 @@ class DiagState(TypedDict, total=False):
     symptoms: Optional[str]
     vehicle_text: Optional[str]
     dtc_codes: list[str]
+    measurements: Optional[dict]              # e.g. {"engine_off_v": "12.1 V", "running_v": "13.8 V"}
+    model_overrides: Optional[dict]           # per-request VLM overrides ({vlm_model, vlm_base_url, vlm_api_key})
     language: str                             # language of the client message, e.g. "fr"
 
     # ---- 1. intake
@@ -86,6 +88,7 @@ class DiagState(TypedDict, total=False):
 
     # ---- 5. writer
     report: dict
+    report_id: str
     pdf_path: str
 
     # ---- logs (parallel branches append here, so they need a reducer)

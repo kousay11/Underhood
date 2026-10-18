@@ -26,6 +26,15 @@ def base_state(lights=None, symptoms="voyant moteur et huile basse", dtc_codes=N
             "lights": lights or [], "symptoms": symptoms, "dtc_codes": dtc_codes or []}
 
 
+def test_observations_include_measurements():
+    """U-05: the wizard's measurements (engine off / running battery voltage) flow into the
+    observations block the diagnostic agent and critic see."""
+    from car_diag.agents.diagnostic import observations
+    txt = observations({"vehicle": Vehicle(make="peugeot", model="208"),
+                        "measurements": {"engine_off_v": "12.1 V", "running_v": "13.8 V"}})
+    assert "Measurements: engine_off_v 12.1 V, running_v 13.8 V" in txt
+
+
 def test_node_retrieves_over_http_with_vehicle_and_symptoms(fake_http, monkeypatch):
     mock_llm(monkeypatch)
     out = diagnostic_node(base_state())

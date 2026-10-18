@@ -1,5 +1,6 @@
 """Slice B: the report (JSON + PDF) embeds full OBDex records for mentioned DTC codes and
 carries the page-level evidence citations end-to-end."""
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -43,6 +44,17 @@ def base_state(tmp_path, monkeypatch, dtc_records=None, dtc_codes=None) -> DiagS
     if dtc_records is not None:
         st["dtc_records"] = dtc_records
     return st
+
+
+def test_writer_stores_pdf_under_its_report_id(tmp_path, monkeypatch):
+    """U-05: the writer names the files by report id (the service serves /diag/reports/{id}.pdf); the
+    report event carries only the id, the UI fetches the bytes on demand."""
+    mock_llm(monkeypatch)
+    out = writer.writer_node(base_state(tmp_path, monkeypatch))
+    assert re.fullmatch(r"[a-f0-9]{16}", out["report_id"])
+    pdf = Path(out["pdf_path"])
+    assert pdf.name == f"{out['report_id']}.pdf" and pdf.is_file()
+    assert (pdf.parent / f"{out['report_id']}.json").is_file()      # the JSON twin stays next to it
 
 
 def test_report_embeds_full_obdex_records(tmp_path, monkeypatch):

@@ -43,7 +43,7 @@ port, not by file path).
 |---|---|---|---|
 | 1 | Qdrant | 6333 (REST) / 6334 (gRPC) | `docker compose -f qdrant/docker-compose.yml up -d` |
 | 2 | Retrieval (embed_api) | 8010 | `PYTHONPATH=retrieval .venv/bin/python -m uvicorn embed_api:app --host 0.0.0.0 --port 8010` |
-| 3 | Backend (diagnostic graph) | 8011 | `backend/server.py` — FastAPI SSE stream of the graph (U-05; until it exists the graph runs in-process: `from car_diag.graph import graph` with `backend/` on `sys.path`) |
+| 3 | Backend (diagnostic graph) | 8011 | `PYTHONPATH=backend .venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8011` (repo root) — `backend/server.py`: FastAPI SSE stream of the graph (`/diag/run`, `/diag/resume`, `/diag/reports/{id}.pdf`, `/diag/health`) |
 | 4 | Web UI | 5173 | `cd web && npm install && npm run dev` |
 | 5 | Model server (llama-swap) | 8080 | the existing OpenAI-compatible LLM/VLM server (external; not managed by this repo) |
 
@@ -56,6 +56,13 @@ Health: `curl http://localhost:8010/health`.
 Backend env: `backend/.env` (copy `backend/.env.example`; LLM/VLM endpoints,
 `YOLO_WEIGHTS=models/best.pt`, `AUDIO_MODEL_DIR=models/car-audio-v3-best`, critic
 settings, `LOW_CONF`, `SUPPORT_MIN`, `AUDIO_MIN_CONF`, `YOLO_CONF`).
+
+The backend's in-process models (critic d1, AST, YOLO) run **on CPU by default**
+(`CRITIC_DEVICE` / `BACKEND_DEVICE`): the GPU is shared with the local LLM stack
+(llama-swap/ninfer) and the backend must not squat its VRAM. `=auto` opts in with a
+min-free-VRAM check; `cuda`/`mps` are explicit. For a zero-VRAM footprint (torch
+leaves a ~0.5 GiB CUDA context when the GPU is visible), start it with
+`CUDA_VISIBLE_DEVICES=""`.
 
 The Qdrant storage is a **bind-mounted repo dir** (`qdrant/storage`), not an external
 docker volume — it moves with the tree. Exactly one collection is live:

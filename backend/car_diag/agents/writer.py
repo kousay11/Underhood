@@ -1,6 +1,7 @@
 """5. Writer agent: client message (plain words) + mechanic work order -> JSON -> PDF."""
 import json
 import time
+import uuid
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -75,11 +76,11 @@ def writer_node(state: DiagState) -> dict:
         "disclaimer": DISCLAIMER,
     }
 
-    out = Path(settings.output_dir) / time.strftime("diag_%Y%m%d_%H%M%S")
+    out = Path(settings.output_dir) / uuid.uuid4().hex[:16]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".json").write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str))
     pdf = render_pdf(report, str(out.with_suffix(".pdf")))
-    return {"report": report, "pdf_path": pdf, "trace": [f"writer: {pdf}"]}
+    return {"report": report, "report_id": out.name, "pdf_path": pdf, "trace": [f"writer: {pdf}"]}
 
 
 # ------------------------------------------------------------------ PDF

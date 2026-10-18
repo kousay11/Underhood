@@ -37,6 +37,8 @@ def observations(state: DiagState) -> str:
     for c in state.get("dtc_codes") or []:
         f = dtc_family(c)
         lines.append(f"DTC {c}: family {f.get('family')} - {f.get('subsystem')}")
+    if m := state.get("measurements"):
+        lines.append("Measurements: " + ", ".join(f"{k} {v}" for k, v in m.items()))
     if symptoms := state.get("symptoms"):
         lines.append(f"Client says: {symptoms}")
     return "\n".join(lines)
