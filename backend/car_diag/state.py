@@ -63,7 +63,7 @@ class DiagState(TypedDict, total=False):
     vehicle_text: Optional[str]
     dtc_codes: list[str]
     measurements: Optional[dict]              # e.g. {"engine_off_v": "12.1 V", "running_v": "13.8 V"}
-    model_overrides: Optional[dict]           # per-request VLM overrides ({vlm_model, vlm_base_url, vlm_api_key})
+    model_overrides: Optional[dict]           # the run's effective providers ({llm_*, vlm_*}: model/base_url/api_key), resolved once at the service boundary (U-06)
     language: str                             # language of the client message, e.g. "fr"
 
     # ---- 1. intake

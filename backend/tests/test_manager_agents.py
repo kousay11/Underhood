@@ -153,6 +153,32 @@ def test_detect_vlm_uses_the_manager_handle(tmp_path, monkeypatch):
     assert adapter.loads == 1
 
 
+def test_detect_vlm_uses_the_run_provider(tmp_path, monkeypatch):
+    """U-06/AC5 (vlm role positive path): the run's effective VLM provider reaches the
+    external handle — provider.model/base_url, not the env default."""
+    import car_diag.perception.vision as vision
+    from car_diag.providers import Provider
+
+    img = tmp_path / "dash.jpg"
+    Image.new("RGB", (10, 10), (0, 0, 0)).save(img)
+
+    adapter = HandleAdapter("vlm", FakeChat(), heavy=False)
+    m = ModelManager({"vlm": adapter})
+    seen = {}
+    def _capturing(provider=None):
+        seen["provider"] = provider
+        return FakeChat()
+    m.vlm_handle = _capturing
+    monkeypatch.setattr(vision, "manager", m)
+
+    p = Provider(model="minicpm-v-4.7-1b", base_url="http://hosted:9999/v1", api_key="k-vlm",
+                 capabilities=("vision",), source="override")
+    lights = vision.detect_vlm(str(img), p)
+    assert seen["provider"] is p
+    assert p.model == "minicpm-v-4.7-1b" and p.base_url == "http://hosted:9999/v1"
+    assert lights[0].code == "Oil"   # the detection itself still flows through the handle
+
+
 # ------------------------------------------------------------------ the lock
 
 FORBIDDEN = ("from_pretrained", "AutoFeatureExtractor", "AutoModel", "YOLO(", "SentenceTransformer")
