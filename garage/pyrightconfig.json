@@ -1,6 +1,0 @@
-{
-  "venvPath": "..",
-  "venv": ".venv",
-  "typeCheckingMode": "basic",
-  "include": ["garage_agent", "scripts", "tests", "decision_server.py"]
-}
