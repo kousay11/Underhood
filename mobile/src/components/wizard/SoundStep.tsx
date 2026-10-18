@@ -2,6 +2,7 @@
 // expanding pulses, a live waveform driven by the microphone level, playback with a lit-up playhead, and the 9
 // sounds the model knows.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
 import {
   AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState,
 } from 'expo-audio';
@@ -100,6 +101,14 @@ export function SoundStep({ s, set }: StepProps) {
     haptic.success();
     set({ audio: recorder.uri ?? null, levels: [...all.current] });
   };
+  // pick an existing recording from the file library (web: the file dialog gives a blob: URI, which the
+  // upload path in api.ts already handles)
+  const upload = async () => {
+    const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*' });
+    if (r.canceled || !r.assets.length) return;
+    haptic.success();
+    set({ audio: r.assets[0].uri, levels: [] });
+  };
   const start = async () => {
     const perm = await AudioModule.requestRecordingPermissionsAsync();
     if (!perm.granted) { toast.show(t.micDenied, 'error'); return; }
@@ -170,8 +179,13 @@ export function SoundStep({ s, set }: StepProps) {
         ) : s.audio ? (
           <Player key={s.audio} uri={s.audio} levels={s.levels.length ? s.levels : live} />
         ) : null}
-        {s.audio && !rec ? (
-          <NeonButton label={t.remove} icon="trash-can-outline" size="md" variant="ghost" onPress={() => set({ audio: null, levels: [] })} />
+        {!rec ? (
+          <View style={styles.actionsRow}>
+            <NeonButton label={t.uploadAudio} icon="file-upload-outline" size="md" variant="ghost" onPress={upload} />
+            {s.audio ? (
+              <NeonButton label={t.remove} icon="trash-can-outline" size="md" variant="ghost" onPress={() => set({ audio: null, levels: [] })} />
+            ) : null}
+          </View>
         ) : null}
       </GlassCard>
 
@@ -201,4 +215,5 @@ const styles = StyleSheet.create({
             backgroundColor: 'rgba(43,227,160,0.07)', borderWidth: 1, borderColor: 'rgba(43,227,160,0.35)' },
   playBtn: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actionsRow: { flexDirection: 'row', gap: spacing.s12 },
 });
