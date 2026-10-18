@@ -30,7 +30,7 @@
 | | |
 |---|---|
 | Mohamed Khayat | [Yasmine Askri](https://github.com/yasminaaskri) |
-| Taoufik Krid | Youssef Azzouz |
+| [Taoufik Krid](https://github.com/taoufikrid) | Youssef Azzouz |
 |  [Amani Ghribi](https://github.com/amanighribi) | Kousay Najar |
 | [Hazem Ilahi](https://github.com/Dyaus2) | |
 
