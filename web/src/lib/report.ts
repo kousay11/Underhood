@@ -3,6 +3,30 @@
 
 export type Urgency = "stop" | "soon" | "monitor";
 
+/** Full OBDex record as served by the retrieval service's /dtc (the writer embeds it in
+ *  report.mechanic.dtc — US8/US37; the family-decode fields cover unknown codes). */
+export interface DtcRecord {
+  code: string;
+  found?: boolean;
+  category?: string;
+  title?: string;
+  description?: string;
+  common_causes?: { cause: string; likelihood?: string | null }[];
+  symptoms?: string[];
+  flags?: Record<string, unknown>;
+  repair?: {
+    difficulty?: string;
+    estimated_hours?: [number, number];
+    estimated_cost_eur?: [number, number];
+    diy_possible?: boolean;
+  } & Record<string, unknown>;
+  related_codes?: string[];
+  source?: string;
+  valid?: boolean;
+  family?: string;
+  subsystem?: string;
+}
+
 export interface ReportEvent {
   report_id: string;
   urgency?: Urgency;
@@ -31,7 +55,7 @@ export interface ReportEvent {
       likely_parts: string[];
       labour: string | null;
     }[];
-    dtc: Record<string, unknown>[];
+    dtc: DtcRecord[];
     evidence: {
       id: string;
       text: string;
@@ -54,6 +78,12 @@ export interface ReportEvent {
   };
   disclaimer?: string;
 }
+
+export type ReportMechanic = NonNullable<ReportEvent["mechanic"]>;
+export type EvidenceItem = ReportMechanic["evidence"][number];
+export type MechLight = ReportMechanic["perception"]["lights"][number];
+export type PerceptionAudio = NonNullable<ReportMechanic["perception"]["audio"]>;
+export type HypothesisItem = ReportMechanic["hypotheses"][number];
 
 /** HIGH / MEDIUM / LOW from a 0..1 support or confidence score (the design's badges). */
 export function confTier(score: number): "high" | "medium" | "low" {
