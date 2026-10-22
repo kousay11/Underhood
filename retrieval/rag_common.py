@@ -139,7 +139,8 @@ class Embedder:
         transformers.logging.set_verbosity_error()  # token-count calls on long pages are expected
         self.cfg = MODELS[profile]
         device = pick_device(device)
-        self.model = SentenceTransformer(str(self.cfg["name"]), device=device)
+        kw = {"revision": os.environ["GA_EMBED_REVISION"]} if os.environ.get("GA_EMBED_REVISION") else {}
+        self.model = SentenceTransformer(str(self.cfg["name"]), device=device, **kw)
         self.model.max_seq_length = self.cfg["max_len"]
         if fp16 and device == "cuda":
             self.model.half()

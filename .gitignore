@@ -35,3 +35,10 @@ qa_*.png
 retrieval/.env
 .claude/
 npm_ci.log
+
+# Local downloaded model cache
+.cache/
+
+# Launcher state and unpublished distribution files
+.garage/
+dist-assets/

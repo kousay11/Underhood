@@ -93,7 +93,8 @@ def health():
     e = s["retriever"].emb
     resident = [f"embedder {e.cfg['name']} ({e.device})"]
     if s["reranker"] != "none":
-        resident.append(f"reranker {s['reranker']} ({e.device})")
+        rr_device = getattr(s["retriever"].reranker, "device", "unknown")
+        resident.append(f"reranker {s['reranker']} ({rr_device})")
     return {"ok": True, "model": e.cfg["name"], "device": e.device, "reranker": s["reranker"],
             "collection": COLLECTION, "resident": resident}
 

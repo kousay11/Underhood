@@ -179,7 +179,9 @@ class Reranker:
         profile = profile or os.environ.get("GA_RERANKER", "bge-m3")
         self.name = RERANKERS[profile]
         device = pick_device(device)
-        self.model = CrossEncoder(self.name, max_length=512, device=device)
+        kw = {"revision": os.environ["GA_RERANK_REVISION"]} if os.environ.get("GA_RERANK_REVISION") else {}
+        self.model = CrossEncoder(self.name, max_length=512, device=device, **kw)
+        self.device = device
         if device == "cuda":
             self.model.model.half()
 

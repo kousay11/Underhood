@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "collection": "manuals_structure",
+  "version": "rag-data-v1",
+  "qdrant_version": "1.19.2",
+  "public_release_approved": false,
+  "huggingface": [
+    {
+      "role": "embedder",
+      "repo": "BAAI/bge-m3",
+      "revision": "5617a9f61b028005a4858fdac845db406aefb181"
+    },
+    {
+      "role": "reranker",
+      "repo": "BAAI/bge-reranker-v2-m3",
+      "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+    }
+  ],
+  "points_count": 101417,
+  "assets": {
+    "snapshot": {
+      "name": "manuals_structure.snapshot",
+      "size": 892179968,
+      "sha256": "c7d78a9c694ed050652d061a6c85c25471444009ed5905f2db122b427fceb7a9",
+      "url": null
+    },
+    "models": {
+      "name": "perception-models.zip",
+      "size": 341540168,
+      "sha256": "cf27b4f6f4210eefef48bd47b0a9414c288b2a97b5c28724190820dd4c74d8a4",
+      "url": null
+    }
+  },
+  "restore_verified": true
+}
